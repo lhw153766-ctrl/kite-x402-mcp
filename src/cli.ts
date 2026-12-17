@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+import dotenv from "dotenv";
+import { loadConfig, validateConfig } from "./config.js";
+import { SessionBudgetGuard } from "./policy/budget.js";
+import { parsePaymentRequiredHeader } from "./x402/challenge.js";
+import {
+  checkKiteNetworkStatus,
+  inspectEndpointQuote,
+} from "./x402/probe.js";
+import { startStdioMcpServer } from "./mcp/server.js";
+
+// Load .env silently so stdio MCP transport stdout is never polluted.
+dotenv.config({ quiet: true });
+
+function readPackageVersion(): string {
+  try {
+    const pkgRaw = readFileSync(
+      new URL("../package.json", import.meta.url),
+      "utf8",
+    );
+    const pkg = JSON.parse(pkgRaw) as { version?: string };
+    return pkg.version ?? "0.1.0";
+  } catch {
+    return "0.1.0";
+  }
+}
+
+function getFlagValue(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  if (idx < 0) return undefined;
+  const val = args[idx + 1];
+  if (!val || val.startsWith("--")) {
+    throw new Error(`Missing value for ${flag}`);
+  }
+  return val;
+}
+
+function printHelp(): void {
+  console.log(`Usage: kite-x402-mcp [command|options]
+
+Commands:
+  serve                        Start the MCP server over stdio
+
+Options:
+  --help                       Show this help message
+  --version                    Show package version
+  --check-config [--json]      Validate configuration offline
+  --check-network [--json]     Probe Kite RPC and Pieverse Facilitator status
+  --inspect-header <b64>       Decode and policy-check a PAYMENT-REQUIRED header
+  --inspect-url <url>          Read-only probe of an x402 endpoint quote
+  --method <GET|POST>          HTTP method for --inspect-url (default: GET)
+  --json                       Output machine-readable JSON`);
+}
+
+function outputResult(payload: unknown, asJson: boolean): void {
+  if (asJson) {
+    console.log(JSON.stringify(payload, null, 2));
+  } else {
+    console.log(payload);
+  }
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const asJson = args.includes("--json");
+
+  if (args.length === 0 || args.includes("--help")) {
+    printHelp();
+    return;
+  }
+
+  if (args.includes("--version")) {
+    console.log(readPackageVersion());
+    return;
+  }
+
+  if (args.includes("--check-config")) {
+    const validation = validateConfig(process.env);
+    if (!validation.ok) {
+      outputResult(validation, asJson);
+      process.exitCode = 1;
+      return;
+    }
+    outputResult(
+      {
+        ok: true,
+        network: validation.config!.defaultNetwork.network,
+        allowedNetworks: validation.config!.allowedNetworks,
+        maxCallUsd: validation.config!.maxCallUsd,
+        sessionBudgetUsd: validation.config!.sessionBudgetUsd,
+        warnings: validation.warnings,
+      },
+      asJson,
+    );
+    return;
+  }
+
+  const config = loadConfig(process.env);
+
+  if (args.includes("--check-network")) {
+    const status = await checkKiteNetworkStatus(config);
+    outputResult(status, asJson);
+    if (!status.rpcReachable || !status.facilitatorReachable) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (args.includes("--inspect-header")) {
+    const header = getFlagValue(args, "--inspect-header")!;
+    const challenge = parsePaymentRequiredHeader(header);
+    const guard = new SessionBudgetGuard(config);
+    const policyEvaluations = challenge.options.map((option) => ({
+      optionIndex: option.index,
+      evaluation: guard.evaluateOption(option),
+    }));
+    outputResult({ challenge, policyEvaluations }, asJson);
+    return;
+  }
+
+  if (args.includes("--inspect-url")) {
+    const url = getFlagValue(args, "--inspect-url")!;
+    const rawMethod = getFlagValue(args, "--method") ?? "GET";
+    if (rawMethod !== "GET" && rawMethod !== "POST") {
+      throw new Error("--method must be GET or POST");
+    }
+    const report = await inspectEndpointQuote(url, config, rawMethod);
+    outputResult(report, asJson);
+    return;
+  }
+
+  if (args[0] === "serve") {
+    await startStdioMcpServer(config, { version: readPackageVersion() });
+    return;
+  }
+
+  throw new Error(`Unknown command or arguments: ${args.join(" ")}. Run --help for usage.`);
+}
+
+main().catch((err) => {
+  const message = err instanceof Error ? err.message : String(err);
+  if (process.argv.includes("--json")) {
+    console.log(JSON.stringify({ ok: false, error: message }));
+  } else {
+    console.error(`Error: ${message}`);
+  }
+  process.exitCode = 1;
+});

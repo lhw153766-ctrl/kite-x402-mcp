@@ -1,0 +1,107 @@
+# kite-x402-mcp
+
+[![CI](https://github.com/lhw153766-ctrl/kite-x402-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/lhw153766-ctrl/kite-x402-mcp/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+> MCP server, spending policy guard, and diagnostic CLI for AI agents interacting with **KiteAI x402** paid HTTP services.
+
+---
+
+## Overview & KiteAI Integration
+
+`kite-x402-mcp` equips autonomous AI agents and developers with standardized tools to inspect **x402 (`HTTP 402 Payment Required`)** service quotes on the Kite blockchain, validate EIP-3009 token/domain metadata, and enforce human-configured spending guardrails before any payment authorization occurs.
+
+### Direct KiteAI Ecosystem Bindings
+- **Networks & Assets** (`src/kite/chains.ts`):
+  - **Kite Testnet** (`eip155:2368`, Chain ID `2368`, RPC `https://rpc-testnet.gokite.ai`, `pieUSD` `0x38129cf4CE5E183eFF248F42A7D345Bb1B47621A`, 18 decimals, EIP-712 `pieUSD` v1, KiteScan `https://testnet.kitescan.ai`)
+  - **Kite Mainnet** (`eip155:2366`, Chain ID `2366`, RPC `https://rpc.gokite.ai`, `USDC.e` `0x7aB6f3ed87C42eF0aDb67Ed95090f8bF5240149e`, 6 decimals, EIP-712 `Bridged USDC (Kite AI)` v2, KiteScan `https://kitescan.ai`)
+- **Facilitator Integration** (`src/x402/probe.ts`): Probes `https://facilitator.pieverse.io/v2/supported` to verify live x402 v2 `exact` settlement support for Kite networks.
+- **Protocol Header Validation** (`src/x402/challenge.ts`): Parses `PAYMENT-REQUIRED` and `PAYMENT-RESPONSE` headers, checks asset contract and EIP-712 domain integrity, and generates KiteScan transaction links.
+
+---
+
+## Current Features (v0.1.0)
+
+1. **Canonical Kite Network & Exact BigInt Unit Conversion** (`src/kite/chains.ts`):
+   - Converts USD strings (`$0.001`) to 18-decimal `pieUSD` or 6-decimal `USDC.e` atomic units using `BigInt` arithmetic without floating-point precision loss.
+2. **Fail-Closed Budget & Network Policy Guard** (`src/policy/budget.ts`):
+   - Restricts allowed networks (`KITE_ALLOWED_NETWORKS`, defaulting to `testnet` only), per-call cap (`KITE_MAX_CALL_USD`), session budget (`KITE_SESSION_BUDGET_USD`), and optional `payTo` allowlists (`KITE_ALLOWED_PAY_TO`).
+3. **Read-Only x402 Quote & Network Diagnostics** (`src/x402/probe.ts`):
+   - Inspects HTTP `402` challenges from endpoints without touching private keys or signing payments.
+   - Queries Kite RPC (`eth_blockNumber`) and Pieverse Facilitator (`/supported`).
+4. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+   - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`) over stdio for MCP-compatible AI clients.
+
+---
+
+## Known Limitations (v0.1.0 Scope)
+
+- **Read-Only Inspection Only in v0.1.0**: This release does **not** hold private keys, sign EIP-3009 `TransferWithAuthorization` payloads, or submit paid retries on-chain. All live endpoint probes in v0.1.0 are unpaid read-only quote checks.
+- **Simulated / Local Test Fixtures**: Unit and HTTP probe tests use localhost HTTP servers and mocked RPC/Facilitator responses; they do not execute real Testnet/Mainnet transfers.
+- **Planned Milestones**: `gokite-ai/kite-x402-services` registry discovery, offline/testnet EIP-3009 signing, persistent audit ledger, and multi-option selector are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+
+---
+
+## Prerequisites
+
+- **Node.js** >= 20.0.0
+- **npm** >= 10.0.0
+
+---
+
+## Installation & Quick Start
+
+```bash
+git clone https://github.com/lhw153766-ctrl/kite-x402-mcp.git
+cd kite-x402-mcp
+npm install
+cp .env.example .env
+npm run check
+```
+
+### CLI Examples
+
+```bash
+# Validate environment configuration offline
+node dist/cli.js --check-config --json
+
+# Check Kite Testnet RPC & Facilitator status (read-only)
+node dist/cli.js --check-network --json
+
+# Inspect an x402 endpoint quote without paying
+node dist/cli.js --inspect-url http://127.0.0.1:8080/v1/echo --json
+
+# Start MCP stdio server for AI agent clients
+node dist/cli.js serve
+```
+
+---
+
+## Configuration
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `KITE_NETWORK` | `testnet` | Default network (`testnet`, `mainnet`, `2368`, `2366`, `eip155:2368`, `eip155:2366`) |
+| `KITE_ALLOWED_NETWORKS` | `testnet` | Comma-separated networks allowed by the budget guard |
+| `KITE_MAX_CALL_USD` | `0.05` | Maximum USD equivalent allowed per single call |
+| `KITE_SESSION_BUDGET_USD` | `0.50` | Maximum cumulative USD equivalent per session |
+| `KITE_ALLOWED_PAY_TO` | *(unset)* | Optional comma-separated EVM recipient allowlist |
+| `KITE_RPC_URL` | Network default | Override Kite JSON-RPC endpoint |
+| `KITE_FACILITATOR_URL` | `https://facilitator.pieverse.io/v2` | Pieverse x402 Facilitator base URL (`/v2`) |
+| `KITE_HTTP_TIMEOUT_MS` | `8000` | HTTP request timeout in milliseconds (`1000`–`60000`) |
+
+---
+
+## Documentation
+
+- [Architecture & Module Design](docs/ARCHITECTURE.md)
+- [MCP Tools & CLI Reference](docs/TOOLS_AND_CLI.md)
+- [Testing & Deployment Guide](docs/TESTING_AND_DEPLOYMENT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+
+---
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
