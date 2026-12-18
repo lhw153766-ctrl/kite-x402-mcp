@@ -18,9 +18,55 @@ function parseToolJson(result: Awaited<ReturnType<Client["callTool"]>>) {
 
 test("MCP server registers Kite tools and evaluates x402 challenge over InMemoryTransport", async () => {
   const config = loadConfig({ KITE_NETWORK: "testnet", KITE_MAX_CALL_USD: "0.05" });
+  const sha = "893a27509648b660bbba626b0da59619a94f04ab";
   const server = createKiteMcpServer(config, {
     fetcher: async (input) => {
       const url = String(input);
+      if (url.endsWith("/git/ref/heads/main")) {
+        return new Response(
+          JSON.stringify({ object: { type: "commit", sha } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes(`/git/trees/${sha}`)) {
+        return new Response(
+          JSON.stringify({
+            truncated: false,
+            tree: [
+              {
+                path: "services/open-meteo-weather/service.yaml",
+                type: "blob",
+                mode: "100644",
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/services/open-meteo-weather/service.yaml")) {
+        return new Response(
+          `schema: 1
+name: open-meteo-weather
+display_name: Open-Meteo Weather
+description: Current conditions and forecasts from Open-Meteo priced per call on Kite.
+maintainer:
+  github: lienhage
+status: draft
+network: eip155:2366
+pay_to: "0x0000000000000000000000000000000000000000"
+upstream:
+  name: Open-Meteo
+  url: https://open-meteo.com
+endpoints:
+  - method: GET
+    path: /v1/forecast
+    summary: Weather forecast for latitude and longitude coordinates.
+    price_usd: "0.001"
+categories: [weather, data]
+`,
+          { status: 200 },
+        );
+      }
       if (url.endsWith("/supported")) {
         return new Response(
           JSON.stringify({
@@ -48,9 +94,18 @@ test("MCP server registers Kite tools and evaluates x402 challenge over InMemory
     const toolNames = tools.tools.map((t) => t.name).sort();
     assert.deepEqual(toolNames, [
       "kite_check_testnet_status",
+      "kite_discover_services",
       "kite_get_network_info",
       "kite_inspect_x402_challenge",
     ]);
+
+    const discoverRes = await client.callTool({
+      name: "kite_discover_services",
+      arguments: { category: "weather", maxPriceUsd: "0.002" },
+    });
+    const discoverJson = parseToolJson(discoverRes);
+    assert.equal(discoverJson.matchedCount, 1);
+    assert.equal(discoverJson.services[0].manifest.name, "open-meteo-weather");
 
     const netRes = await client.callTool({
       name: "kite_get_network_info",

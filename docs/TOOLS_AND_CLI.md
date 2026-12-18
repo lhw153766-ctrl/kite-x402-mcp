@@ -10,6 +10,7 @@ Run via `node dist/cli.js <command>` or `npm run dev -- <command>`:
 | `--version` | Print package version from `package.json` | `0` |
 | `--check-config [--json]` | Validate environment variables offline without network calls | `0` valid, `1` invalid |
 | `--check-network [--json]` | Check Kite RPC (`eth_blockNumber`) and Facilitator (`/supported`) | `0` reachable, `1` failure |
+| `--discover-services [--network ...] [--status ...] [--category ...] [--query ...] [--max-price-usd ...] [--json]` | Fetch, validate, and filter `gokite-ai/kite-x402-services` manifests | `0` success, `1` error |
 | `--inspect-header <b64> [--json]` | Decode and policy-check a raw Base64 `PAYMENT-REQUIRED` header offline | `0` valid, `1` error |
 | `--inspect-url <url> [--method GET\|POST] [--json]` | Probe an HTTP endpoint for an x402 quote (no signing/payment) | `0` success, `1` error |
 | `serve` | Start the MCP server on stdio | runs until EOF |
@@ -37,6 +38,18 @@ Decodes a `PAYMENT-REQUIRED` header or probes a target HTTP URL (read-only, with
   - `header` (optional string): Raw Base64 `PAYMENT-REQUIRED` header.
   - `url` (optional string): Target HTTP(S) URL to probe when `header` is not provided.
   - `method` (optional `"GET" | "POST"`, default `"GET"`): HTTP method used when probing `url`.
+
+### 4. `kite_discover_services`
+Fetches commit-pinned `services/<name>/service.yaml` manifests from `gokite-ai/kite-x402-services`, validates each manifest against official Kite schema constraints (YAML 1.2 `CORE_SCHEMA`), isolates invalid entries, and filters by network, status, category, keyword, or maximum USD endpoint price.
+
+- **Input**:
+  - `network` (optional string): `testnet`, `mainnet`, `2368`, `2366`, `eip155:2368`, or `eip155:2366`.
+  - `status` (optional `"draft" | "testnet" | "live"`).
+  - `category` (optional enum matching official `service.schema.json`).
+  - `query` (optional string): case-insensitive keyword filter.
+  - `maxPriceUsd` (optional string): exact `BigInt` endpoint price ceiling.
+  - `commit` (optional string): full 40-char Git SHA to pin the registry snapshot.
+  - `forceRefresh` (optional boolean): bypass in-memory TTL cache.
 
 ---
 

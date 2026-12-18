@@ -29,16 +29,18 @@
 3. **Read-Only x402 Quote & Network Diagnostics** (`src/x402/probe.ts`):
    - Inspects HTTP `402` challenges from endpoints without touching private keys or signing payments.
    - Queries Kite RPC (`eth_blockNumber`) and Pieverse Facilitator (`/supported`).
-4. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
-   - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`) over stdio for MCP-compatible AI clients.
+4. **Official Kite Service Registry Discovery** (`src/kite/registry.ts`):
+   - Fetches commit-pinned `services/<name>/service.yaml` manifests from `gokite-ai/kite-x402-services` with bounded size/count limits, YAML 1.2 `CORE_SCHEMA` parsing, strict schema validation, TTL caching, and `BigInt` price filtering.
+5. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+   - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`) over stdio for MCP-compatible AI clients.
 
 ---
 
-## Known Limitations (v0.1.0 Scope)
+## Known Limitations (Current Scope)
 
-- **Read-Only Inspection Only in v0.1.0**: This release does **not** hold private keys, sign EIP-3009 `TransferWithAuthorization` payloads, or submit paid retries on-chain. All live endpoint probes in v0.1.0 are unpaid read-only quote checks.
-- **Simulated / Local Test Fixtures**: Unit and HTTP probe tests use localhost HTTP servers and mocked RPC/Facilitator responses; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: `gokite-ai/kite-x402-services` registry discovery, offline/testnet EIP-3009 signing, persistent audit ledger, and multi-option selector are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Read-Only Discovery & Inspection Only**: Current code does **not** hold private keys, sign EIP-3009 `TransferWithAuthorization` payloads, or submit paid retries on-chain. All live endpoint probes are unpaid read-only quote checks.
+- **Simulated / Local Test Fixtures**: Unit and HTTP probe tests use localhost HTTP servers and mocked RPC/Facilitator/GitHub responses; they do not execute real Testnet/Mainnet transfers.
+- **Planned Milestones**: Offline/testnet EIP-3009 signing, persistent audit ledger, and multi-option selector are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ---
 
@@ -67,6 +69,9 @@ node dist/cli.js --check-config --json
 
 # Check Kite Testnet RPC & Facilitator status (read-only)
 node dist/cli.js --check-network --json
+
+# Discover registered services from gokite-ai/kite-x402-services
+node dist/cli.js --discover-services --category weather --max-price-usd 0.01 --json
 
 # Inspect an x402 endpoint quote without paying
 node dist/cli.js --inspect-url http://127.0.0.1:8080/v1/echo --json

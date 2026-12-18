@@ -2,6 +2,14 @@
 import { readFileSync } from "node:fs";
 import dotenv from "dotenv";
 import { loadConfig, validateConfig } from "./config.js";
+import {
+  KiteServiceRegistryClient,
+  SERVICE_CATEGORIES,
+  SERVICE_STATUSES,
+  filterDiscoveredServices,
+  type ServiceCategory,
+  type ServiceStatus,
+} from "./kite/registry.js";
 import { SessionBudgetGuard } from "./policy/budget.js";
 import { parsePaymentRequiredHeader } from "./x402/challenge.js";
 import {
@@ -47,6 +55,12 @@ Options:
   --version                    Show package version
   --check-config [--json]      Validate configuration offline
   --check-network [--json]     Probe Kite RPC and Pieverse Facilitator status
+  --discover-services          Fetch & validate gokite-ai/kite-x402-services
+  --network <id>               Network filter for --discover-services
+  --status <draft|testnet|live> Status filter for --discover-services
+  --category <name>            Category filter for --discover-services
+  --query <text>               Keyword filter for --discover-services
+  --max-price-usd <amount>     Max endpoint price filter for --discover-services
   --inspect-header <b64>       Decode and policy-check a PAYMENT-REQUIRED header
   --inspect-url <url>          Read-only probe of an x402 endpoint quote
   --method <GET|POST>          HTTP method for --inspect-url (default: GET)
@@ -104,6 +118,49 @@ async function main(): Promise<void> {
     if (!status.rpcReachable || !status.facilitatorReachable) {
       process.exitCode = 1;
     }
+    return;
+  }
+
+  if (args.includes("--discover-services")) {
+    const network = getFlagValue(args, "--network");
+    const status = getFlagValue(args, "--status");
+    if (status && !SERVICE_STATUSES.includes(status as ServiceStatus)) {
+      throw new Error(
+        `Invalid --status "${status}" (expected ${SERVICE_STATUSES.join(", ")})`,
+      );
+    }
+    const category = getFlagValue(args, "--category");
+    if (category && !SERVICE_CATEGORIES.includes(category as ServiceCategory)) {
+      throw new Error(
+        `Invalid --category "${category}" (expected ${SERVICE_CATEGORIES.join(", ")})`,
+      );
+    }
+    const query = getFlagValue(args, "--query");
+    const maxPriceUsd = getFlagValue(args, "--max-price-usd");
+    const registry = new KiteServiceRegistryClient();
+    const snapshot = await registry.fetchSnapshot({
+      timeoutMs: config.httpTimeoutMs,
+      githubToken: process.env.GITHUB_TOKEN,
+    });
+    const matched = filterDiscoveredServices(snapshot.services, {
+      network,
+      status: status as ServiceStatus | undefined,
+      category: category as ServiceCategory | undefined,
+      query,
+      maxPriceUsd,
+    });
+    outputResult(
+      {
+        repository: snapshot.repository,
+        commit: snapshot.commit,
+        fetchedAt: snapshot.fetchedAt,
+        totalRegistered: snapshot.services.length,
+        matchedCount: matched.length,
+        services: matched,
+        validationErrors: snapshot.errors,
+      },
+      asJson,
+    );
     return;
   }
 

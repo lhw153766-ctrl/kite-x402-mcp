@@ -6,7 +6,8 @@
 kite-x402-mcp/
 ├── src/
 │   ├── kite/
-│   │   └── chains.ts          # Canonical Kite Mainnet/Testnet constants & BigInt unit math
+│   │   ├── chains.ts          # Canonical Kite Mainnet/Testnet constants & BigInt unit math
+│   │   └── registry.ts        # Commit-pinned gokite-ai/kite-x402-services discovery & validation
 │   ├── policy/
 │   │   └── budget.ts          # Fail-closed SessionBudgetGuard (network, cap, allowlist checks)
 │   ├── x402/

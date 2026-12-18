@@ -6,6 +6,12 @@ import { resolveKiteNetwork } from "../kite/chains.js";
 import { SessionBudgetGuard } from "../policy/budget.js";
 import { parsePaymentRequiredHeader } from "../x402/challenge.js";
 import {
+  KiteServiceRegistryClient,
+  SERVICE_CATEGORIES,
+  SERVICE_STATUSES,
+  filterDiscoveredServices,
+} from "../kite/registry.js";
+import {
   checkKiteNetworkStatus,
   inspectEndpointQuote,
 } from "../x402/probe.js";
@@ -13,6 +19,7 @@ import {
 export interface McpServerDependencies {
   readonly fetcher?: typeof fetch;
   readonly version?: string;
+  readonly registryClient?: KiteServiceRegistryClient;
 }
 
 function jsonToolResponse(payload: unknown, isError = false) {
@@ -36,6 +43,7 @@ export function createKiteMcpServer(
   deps: McpServerDependencies = {},
 ): McpServer {
   const fetcher = deps.fetcher ?? fetch;
+  const registryClient = deps.registryClient ?? new KiteServiceRegistryClient();
   const server = new McpServer({
     name: "kite-x402-mcp",
     version: deps.version ?? "0.1.0",
@@ -158,6 +166,83 @@ export function createKiteMcpServer(
           { error: "Provide either 'header' or 'url' to inspect an x402 challenge." },
           true,
         );
+      } catch (err) {
+        return jsonToolResponse(
+          { error: err instanceof Error ? err.message : String(err) },
+          true,
+        );
+      }
+    },
+  );
+
+  server.registerTool(
+    "kite_discover_services",
+    {
+      title: "Discover Registered Kite x402 Services",
+      description:
+        "Fetches and validates service.yaml manifests from gokite-ai/kite-x402-services and filters them by network, status, category, keyword, and maximum USD price.",
+      inputSchema: {
+        network: z
+          .string()
+          .optional()
+          .describe("Optional network filter (testnet, mainnet, 2368, 2366, eip155:2368, eip155:2366)."),
+        status: z
+          .enum(SERVICE_STATUSES)
+          .optional()
+          .describe("Optional lifecycle status filter: draft, testnet, or live."),
+        category: z
+          .enum(SERVICE_CATEGORIES)
+          .optional()
+          .describe("Optional service category filter."),
+        query: z
+          .string()
+          .optional()
+          .describe("Optional case-insensitive keyword filter across names, descriptions, tags, and endpoints."),
+        maxPriceUsd: z
+          .string()
+          .optional()
+          .describe("Optional maximum endpoint price in USD (exact BigInt comparison)."),
+        commit: z
+          .string()
+          .optional()
+          .describe("Optional full 40-character Git SHA to pin the registry snapshot."),
+        forceRefresh: z
+          .boolean()
+          .optional()
+          .describe("Bypass the in-memory TTL cache and refresh from GitHub."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ network, status, category, query, maxPriceUsd, commit, forceRefresh }) => {
+      try {
+        const snapshot = await registryClient.fetchSnapshot({
+          commit,
+          forceRefresh,
+          timeoutMs: config.httpTimeoutMs,
+          githubToken: process.env.GITHUB_TOKEN,
+          fetcher,
+        });
+        const matched = filterDiscoveredServices(snapshot.services, {
+          network,
+          status,
+          category,
+          query,
+          maxPriceUsd,
+        });
+        return jsonToolResponse({
+          repository: snapshot.repository,
+          commit: snapshot.commit,
+          fetchedAt: snapshot.fetchedAt,
+          cached: snapshot.cached,
+          totalRegistered: snapshot.services.length,
+          matchedCount: matched.length,
+          services: matched,
+          validationErrors: snapshot.errors,
+        });
       } catch (err) {
         return jsonToolResponse(
           { error: err instanceof Error ? err.message : String(err) },
