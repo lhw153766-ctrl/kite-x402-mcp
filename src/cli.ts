@@ -12,6 +12,7 @@ import {
 } from "./kite/registry.js";
 import { SessionBudgetGuard } from "./policy/budget.js";
 import { parsePaymentRequiredHeader } from "./x402/challenge.js";
+import { signEip3009Authorization } from "./x402/eip3009.js";
 import {
   checkKiteNetworkStatus,
   inspectEndpointQuote,
@@ -62,6 +63,10 @@ Options:
   --query <text>               Keyword filter for --discover-services
   --max-price-usd <amount>     Max endpoint price filter for --discover-services
   --inspect-header <b64>       Decode and policy-check a PAYMENT-REQUIRED header
+  --prepare-payment <b64>      Build an unsigned EIP-3009 dry-run preview
+  --payer <0xAddress>          Payer address for --prepare-payment
+  --option-index <n>           accepts[] option index (default: 0)
+  --ttl-seconds <n>            Authorization TTL in seconds (1-3600)
   --inspect-url <url>          Read-only probe of an x402 endpoint quote
   --method <GET|POST>          HTTP method for --inspect-url (default: GET)
   --json                       Output machine-readable JSON`);
@@ -161,6 +166,49 @@ async function main(): Promise<void> {
       },
       asJson,
     );
+    return;
+  }
+
+  if (args.includes("--prepare-payment")) {
+    const header = getFlagValue(args, "--prepare-payment")!;
+    const payerAddress = getFlagValue(args, "--payer");
+    if (!payerAddress) {
+      throw new Error("--payer <0xAddress> is required for --prepare-payment");
+    }
+    const rawIdx = getFlagValue(args, "--option-index");
+    const optionIndex = rawIdx !== undefined ? Number(rawIdx) : 0;
+    if (!Number.isSafeInteger(optionIndex) || optionIndex < 0) {
+      throw new Error("--option-index must be a non-negative integer");
+    }
+    const rawTtl = getFlagValue(args, "--ttl-seconds");
+    const ttlSeconds = rawTtl !== undefined ? Number(rawTtl) : undefined;
+    const challenge = parsePaymentRequiredHeader(header);
+    const option = challenge.options[optionIndex];
+    if (!option) {
+      throw new Error(
+        `Option index ${optionIndex} out of range (${challenge.options.length} option(s))`,
+      );
+    }
+    const guard = new SessionBudgetGuard(config);
+    const prepared = await signEip3009Authorization(option, guard, {
+      payerAddress,
+      dryRun: true,
+      authorization: ttlSeconds !== undefined ? { ttlSeconds } : undefined,
+    });
+    outputResult(
+      {
+        optionIndex,
+        allowed: prepared.allowed,
+        dryRun: prepared.dryRun,
+        signed: prepared.signed,
+        policy: prepared.policy,
+        ...(prepared.preview ? { typedDataPreview: prepared.preview } : {}),
+      },
+      asJson,
+    );
+    if (!prepared.allowed) {
+      process.exitCode = 1;
+    }
     return;
   }
 

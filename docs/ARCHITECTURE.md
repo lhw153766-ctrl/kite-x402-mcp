@@ -12,6 +12,7 @@ kite-x402-mcp/
 │   │   └── budget.ts          # Fail-closed SessionBudgetGuard (network, cap, allowlist checks)
 │   ├── x402/
 │   │   ├── challenge.ts       # PAYMENT-REQUIRED & PAYMENT-RESPONSE Base64/Zod validation
+│   │   ├── eip3009.ts         # EIP-3009 TransferWithAuthorization builder, policy-gated signer & verifier
 │   │   └── probe.ts           # Bounded read-only HTTP quote probe & RPC/Facilitator status
 │   ├── mcp/
 │   │   └── server.ts          # MCP Server (stdio) exposing Kite tools

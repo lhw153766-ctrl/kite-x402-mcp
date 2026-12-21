@@ -12,6 +12,7 @@ Run via `node dist/cli.js <command>` or `npm run dev -- <command>`:
 | `--check-network [--json]` | Check Kite RPC (`eth_blockNumber`) and Facilitator (`/supported`) | `0` reachable, `1` failure |
 | `--discover-services [--network ...] [--status ...] [--category ...] [--query ...] [--max-price-usd ...] [--json]` | Fetch, validate, and filter `gokite-ai/kite-x402-services` manifests | `0` success, `1` error |
 | `--inspect-header <b64> [--json]` | Decode and policy-check a raw Base64 `PAYMENT-REQUIRED` header offline | `0` valid, `1` error |
+| `--prepare-payment <b64> --payer <0xAddress> [--option-index N] [--ttl-seconds N] [--json]` | Policy-check and generate an unsigned EIP-3009 `TransferWithAuthorization` preview | `0` allowed, `1` blocked/error |
 | `--inspect-url <url> [--method GET\|POST] [--json]` | Probe an HTTP endpoint for an x402 quote (no signing/payment) | `0` success, `1` error |
 | `serve` | Start the MCP server on stdio | runs until EOF |
 
@@ -50,6 +51,15 @@ Fetches commit-pinned `services/<name>/service.yaml` manifests from `gokite-ai/k
   - `maxPriceUsd` (optional string): exact `BigInt` endpoint price ceiling.
   - `commit` (optional string): full 40-char Git SHA to pin the registry snapshot.
   - `forceRefresh` (optional boolean): bypass in-memory TTL cache.
+
+### 5. `kite_prepare_eip3009_payment`
+Evaluates a `PAYMENT-REQUIRED` header against `SessionBudgetGuard` and returns an unsigned EIP-712 `TransferWithAuthorization` preview (`dryRun: true`, `signed: false`). Never accepts private keys as MCP tool arguments.
+
+- **Input**:
+  - `header` (string): Base64-encoded `PAYMENT-REQUIRED` header.
+  - `payerAddress` (string): Payer EVM address (`0x...`).
+  - `optionIndex` (optional integer, default `0`): Index into `accepts[]`.
+  - `ttlSeconds` (optional integer, `1`–`3600`): Authorization validity duration.
 
 ---
 

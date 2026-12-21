@@ -97,6 +97,7 @@ categories: [weather, data]
       "kite_discover_services",
       "kite_get_network_info",
       "kite_inspect_x402_challenge",
+      "kite_prepare_eip3009_payment",
     ]);
 
     const discoverRes = await client.callTool({
@@ -145,6 +146,20 @@ categories: [weather, data]
     });
     const challengeJson = parseToolJson(challengeRes);
     assert.equal(challengeJson.policyEvaluations[0].evaluation.allowed, true);
+
+    const prepareRes = await client.callTool({
+      name: "kite_prepare_eip3009_payment",
+      arguments: {
+        header,
+        payerAddress: "0x2222222222222222222222222222222222222222",
+        ttlSeconds: 120,
+      },
+    });
+    const prepareJson = parseToolJson(prepareRes);
+    assert.equal(prepareJson.allowed, true);
+    assert.equal(prepareJson.dryRun, true);
+    assert.equal(prepareJson.signed, false);
+    assert.equal(prepareJson.typedDataPreview.domain.chainId, 2368);
   } finally {
     await Promise.all([client.close(), server.close()]);
   }

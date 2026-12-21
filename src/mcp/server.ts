@@ -5,6 +5,7 @@ import type { RuntimeConfig } from "../config.js";
 import { resolveKiteNetwork } from "../kite/chains.js";
 import { SessionBudgetGuard } from "../policy/budget.js";
 import { parsePaymentRequiredHeader } from "../x402/challenge.js";
+import { signEip3009Authorization } from "../x402/eip3009.js";
 import {
   KiteServiceRegistryClient,
   SERVICE_CATEGORIES,
@@ -242,6 +243,75 @@ export function createKiteMcpServer(
           matchedCount: matched.length,
           services: matched,
           validationErrors: snapshot.errors,
+        });
+      } catch (err) {
+        return jsonToolResponse(
+          { error: err instanceof Error ? err.message : String(err) },
+          true,
+        );
+      }
+    },
+  );
+
+  server.registerTool(
+    "kite_prepare_eip3009_payment",
+    {
+      title: "Prepare Kite EIP-3009 Authorization (Dry Run)",
+      description:
+        "Evaluates a PAYMENT-REQUIRED header against the active budget policy and builds an unsigned EIP-712 TransferWithAuthorization preview without accepting private keys or executing payments.",
+      inputSchema: {
+        header: z
+          .string()
+          .describe("Base64-encoded PAYMENT-REQUIRED header value."),
+        payerAddress: z
+          .string()
+          .describe("Payer EVM address (0x...) used in the unsigned authorization preview."),
+        optionIndex: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("Payment option index from accepts[] (default: 0)."),
+        ttlSeconds: z
+          .number()
+          .int()
+          .min(1)
+          .max(3600)
+          .optional()
+          .describe("Authorization TTL in seconds (1-3600)."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ header, payerAddress, optionIndex, ttlSeconds }) => {
+      try {
+        const challenge = parsePaymentRequiredHeader(header);
+        const index = optionIndex ?? 0;
+        const option = challenge.options[index];
+        if (!option) {
+          return jsonToolResponse(
+            {
+              error: `Option index ${index} out of range (challenge has ${challenge.options.length} option(s)).`,
+            },
+            true,
+          );
+        }
+        const guard = new SessionBudgetGuard(config);
+        const prepared = await signEip3009Authorization(option, guard, {
+          payerAddress,
+          dryRun: true,
+          authorization: ttlSeconds !== undefined ? { ttlSeconds } : undefined,
+        });
+        return jsonToolResponse({
+          optionIndex: index,
+          allowed: prepared.allowed,
+          dryRun: prepared.dryRun,
+          signed: prepared.signed,
+          policy: prepared.policy,
+          ...(prepared.preview ? { typedDataPreview: prepared.preview } : {}),
         });
       } catch (err) {
         return jsonToolResponse(

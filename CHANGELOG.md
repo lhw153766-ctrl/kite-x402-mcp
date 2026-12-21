@@ -5,6 +5,9 @@ All notable changes to `kite-x402-mcp` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- EIP-3009 `TransferWithAuthorization` builder, policy-gated signer, and signature verifier (`src/x402/eip3009.ts`) with `dryRun: true` default, canonical `pieUSD` / `USDC.e` EIP-712 domains, and redacted preview helper.
+- MCP tool `kite_prepare_eip3009_payment` and CLI flag `--prepare-payment` for unsigned, policy-checked dry-run payment previews (never accepting private keys as tool arguments).
+- Offline signing/verification roundtrip tests in `tests/eip3009.test.ts` and MCP tool coverage in `tests/mcp.test.ts`.
 - Commit-pinned `KiteServiceRegistryClient` (`src/kite/registry.ts`) for discovering and validating `services/<name>/service.yaml` manifests from `gokite-ai/kite-x402-services` using YAML 1.2 `CORE_SCHEMA` and strict Zod schema rules (including conditional `status`/`network`/`base_url` checks).
 - Exact `BigInt` price and multi-facet filtering (`filterDiscoveredServices`) supporting network aliases, status, category, keyword search, and `maxPriceUsd`.
 - MCP tool `kite_discover_services` and CLI command `--discover-services` with in-memory TTL caching and per-manifest validation error isolation.

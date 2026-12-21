@@ -31,16 +31,18 @@
    - Queries Kite RPC (`eth_blockNumber`) and Pieverse Facilitator (`/supported`).
 4. **Official Kite Service Registry Discovery** (`src/kite/registry.ts`):
    - Fetches commit-pinned `services/<name>/service.yaml` manifests from `gokite-ai/kite-x402-services` with bounded size/count limits, YAML 1.2 `CORE_SCHEMA` parsing, strict schema validation, TTL caching, and `BigInt` price filtering.
-5. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
-   - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`) over stdio for MCP-compatible AI clients.
+5. **EIP-3009 Authorization Builder & Policy-Gated Signer** (`src/x402/eip3009.ts`):
+   - Builds canonical EIP-712 `TransferWithAuthorization` payloads bound to `pieUSD` (v1, `2368`) / `USDC.e` (v2, `2366`), enforces `SessionBudgetGuard` before invoking any signer, defaults to `dryRun: true`, and supports offline signature verification plus redacted summaries.
+6. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+   - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`) over stdio for MCP-compatible AI clients.
 
 ---
 
 ## Known Limitations (Current Scope)
 
-- **Read-Only Discovery & Inspection Only**: Current code does **not** hold private keys, sign EIP-3009 `TransferWithAuthorization` payloads, or submit paid retries on-chain. All live endpoint probes are unpaid read-only quote checks.
-- **Simulated / Local Test Fixtures**: Unit and HTTP probe tests use localhost HTTP servers and mocked RPC/Facilitator/GitHub responses; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: Offline/testnet EIP-3009 signing, persistent audit ledger, and multi-option selector are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
+- **Simulated / Local Test Fixtures**: Unit and HTTP probe tests use ephemeral `generatePrivateKey()` accounts, localhost HTTP servers, and mocked RPC/Facilitator/GitHub responses; they do not execute real Testnet/Mainnet transfers.
+- **Planned Milestones**: Local paid 402 retry workflow, persistent audit ledger, balance/receipt verification, and multi-option selector are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ---
 
