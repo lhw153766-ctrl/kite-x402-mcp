@@ -9,10 +9,12 @@ kite-x402-mcp/
 │   │   ├── chains.ts          # Canonical Kite Mainnet/Testnet constants & BigInt unit math
 │   │   └── registry.ts        # Commit-pinned gokite-ai/kite-x402-services discovery & validation
 │   ├── policy/
-│   │   └── budget.ts          # Fail-closed SessionBudgetGuard (network, cap, allowlist checks)
+│   │   └── budget.ts          # Fail-closed SessionBudgetGuard (network, cap, allowlist & reservations)
 │   ├── x402/
 │   │   ├── challenge.ts       # PAYMENT-REQUIRED & PAYMENT-RESPONSE Base64/Zod validation
+│   │   ├── client.ts          # Paid 402 retry client with atomic reservation commit/release
 │   │   ├── eip3009.ts         # EIP-3009 TransferWithAuthorization builder, policy-gated signer & verifier
+│   │   ├── mock-server.ts     # Ephemeral loopback simulated 402 server & acceptance check
 │   │   └── probe.ts           # Bounded read-only HTTP quote probe & RPC/Facilitator status
 │   ├── mcp/
 │   │   └── server.ts          # MCP Server (stdio) exposing Kite tools

@@ -9,6 +9,7 @@ Run via `node dist/cli.js <command>` or `npm run dev -- <command>`:
 | `--help` | Print CLI usage instructions | `0` |
 | `--version` | Print package version from `package.json` | `0` |
 | `--check-config [--json]` | Validate environment variables offline without network calls | `0` valid, `1` invalid |
+| `--simulate-local [--json]` | Run repeatable loopback simulated x402 acceptance checks (`local-simulation-only`) | `0` passed, `1` failed |
 | `--check-network [--json]` | Check Kite RPC (`eth_blockNumber`) and Facilitator (`/supported`) | `0` reachable, `1` failure |
 | `--discover-services [--network ...] [--status ...] [--category ...] [--query ...] [--max-price-usd ...] [--json]` | Fetch, validate, and filter `gokite-ai/kite-x402-services` manifests | `0` success, `1` error |
 | `--inspect-header <b64> [--json]` | Decode and policy-check a raw Base64 `PAYMENT-REQUIRED` header offline | `0` valid, `1` error |

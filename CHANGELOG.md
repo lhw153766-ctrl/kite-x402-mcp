@@ -5,6 +5,9 @@ All notable changes to `kite-x402-mcp` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Atomic in-flight budget reservation (`reserveOption` / `getLedgerSnapshot`) on `SessionBudgetGuard` (`src/policy/budget.ts`) to prevent concurrent overspending and ensure idempotent commit/release.
+- End-to-end Kite x402 paid request client (`src/x402/client.ts`) supporting `dryRun: true` default, automatic EIP-3009 signing retry, commit on `2xx`/`304`, and guaranteed reservation release on errors or non-2xx responses.
+- Ephemeral loopback mock server & CI self-check (`src/x402/mock-server.ts`, CLI `--simulate-local`) clearly marked `local-simulation-only`, plus concurrent contention & rollback tests in `tests/client.test.ts`.
 - EIP-3009 `TransferWithAuthorization` builder, policy-gated signer, and signature verifier (`src/x402/eip3009.ts`) with `dryRun: true` default, canonical `pieUSD` / `USDC.e` EIP-712 domains, and redacted preview helper.
 - MCP tool `kite_prepare_eip3009_payment` and CLI flag `--prepare-payment` for unsigned, policy-checked dry-run payment previews (never accepting private keys as tool arguments).
 - Offline signing/verification roundtrip tests in `tests/eip3009.test.ts` and MCP tool coverage in `tests/mcp.test.ts`.

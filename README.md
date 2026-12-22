@@ -33,16 +33,18 @@
    - Fetches commit-pinned `services/<name>/service.yaml` manifests from `gokite-ai/kite-x402-services` with bounded size/count limits, YAML 1.2 `CORE_SCHEMA` parsing, strict schema validation, TTL caching, and `BigInt` price filtering.
 5. **EIP-3009 Authorization Builder & Policy-Gated Signer** (`src/x402/eip3009.ts`):
    - Builds canonical EIP-712 `TransferWithAuthorization` payloads bound to `pieUSD` (v1, `2368`) / `USDC.e` (v2, `2366`), enforces `SessionBudgetGuard` before invoking any signer, defaults to `dryRun: true`, and supports offline signature verification plus redacted summaries.
-6. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+6. **Atomic Budget Reservations, x402 Client & Local Simulation** (`src/policy/budget.ts`, `src/x402/client.ts`, `src/x402/mock-server.ts`):
+   - Supports atomic in-flight budget reservation (`reserveOption`), automatic `402` → sign → retry flow committing only on `2xx`/`304` and releasing on failures, plus a repeatable loopback mock acceptance check (`--simulate-local`, labeled `local-simulation-only`).
+7. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
    - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`) over stdio for MCP-compatible AI clients.
 
 ---
 
 ## Known Limitations (Current Scope)
 
-- **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
-- **Simulated / Local Test Fixtures**: Unit and HTTP probe tests use ephemeral `generatePrivateKey()` accounts, localhost HTTP servers, and mocked RPC/Facilitator/GitHub responses; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: Local paid 402 retry workflow, persistent audit ledger, balance/receipt verification, and multi-option selector are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` / `executePaidRequest` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
+- **Simulated / Local Test Fixtures**: `--simulate-local` and unit tests use ephemeral `generatePrivateKey()` accounts, loopback HTTP servers, and synthetic transaction hashes marked `simulated: true`; they do not execute real Testnet/Mainnet transfers.
+- **Planned Milestones**: Persistent audit ledger, on-chain balance/receipt verification, Passport (`kpass`) envelope helper, and multi-option selector are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ---
 
@@ -68,6 +70,9 @@ npm run check
 ```bash
 # Validate environment configuration offline
 node dist/cli.js --check-config --json
+
+# Run repeatable loopback simulated x402 acceptance check
+node dist/cli.js --simulate-local --json
 
 # Check Kite Testnet RPC & Facilitator status (read-only)
 node dist/cli.js --check-network --json

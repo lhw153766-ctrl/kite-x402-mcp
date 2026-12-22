@@ -14,10 +14,30 @@ export interface PolicyEvaluationResult {
   readonly remainingSessionUsdEstimate: string;
 }
 
+export interface BudgetReservation {
+  commit: () => void;
+  release: () => void;
+}
+
+export interface BudgetReservationResult {
+  readonly allowed: boolean;
+  readonly policy: PolicyEvaluationResult;
+  readonly reservation?: BudgetReservation;
+}
+
+export interface BudgetLedgerSnapshot {
+  readonly spentUsd: string;
+  readonly reservedUsd: string;
+  readonly remainingUsd: string;
+  readonly sessionBudgetUsd: string;
+  readonly maxCallUsd: string;
+}
+
 /**
  * Stateful, fail-closed spending guard for AI Agent x402 payment authorization.
  * Normalizes every quote into 18-decimal USD-equivalent units internally so 6-decimal
  * mainnet USDC.e and 18-decimal testnet pieUSD share one exact session ledger.
+ * Supports atomic in-flight reservations to prevent concurrent double-spending.
  */
 export class SessionBudgetGuard {
   private readonly allowedNetworks: ReadonlySet<KiteCaip2Network>;
@@ -25,6 +45,7 @@ export class SessionBudgetGuard {
   private readonly sessionBudgetNormalized: bigint;
   private readonly allowedPayTo: ReadonlySet<string>;
   private spentNormalized = 0n;
+  private reservedNormalized = 0n;
 
   constructor(config: RuntimeConfig) {
     this.allowedNetworks = new Set(config.allowedNetworks);
@@ -39,8 +60,27 @@ export class SessionBudgetGuard {
   }
 
   public getRemainingSessionUsd(): string {
-    const remaining = this.sessionBudgetNormalized - this.spentNormalized;
+    const remaining =
+      this.sessionBudgetNormalized -
+      this.spentNormalized -
+      this.reservedNormalized;
     return formatTokenUnits(remaining > 0n ? remaining : 0n, 18);
+  }
+
+  public getLedgerSnapshot(): BudgetLedgerSnapshot {
+    return {
+      spentUsd: formatTokenUnits(this.spentNormalized, 18),
+      reservedUsd: formatTokenUnits(this.reservedNormalized, 18),
+      remainingUsd: this.getRemainingSessionUsd(),
+      sessionBudgetUsd: formatTokenUnits(this.sessionBudgetNormalized, 18),
+      maxCallUsd: formatTokenUnits(this.maxCallNormalized, 18),
+    };
+  }
+
+  private normalizeOptionAmount(option: NormalizedPaymentOption): bigint {
+    const rawUnits = BigInt(option.atomicAmount);
+    const scaleFactor = 10n ** BigInt(18 - option.kiteChain!.stablecoin.decimals);
+    return rawUnits * scaleFactor;
   }
 
   public evaluateOption(
@@ -79,9 +119,7 @@ export class SessionBudgetGuard {
       );
     }
 
-    const rawUnits = BigInt(option.atomicAmount);
-    const scaleFactor = 10n ** BigInt(18 - chain.stablecoin.decimals);
-    const normalizedUnits = rawUnits * scaleFactor;
+    const normalizedUnits = this.normalizeOptionAmount(option);
 
     if (normalizedUnits > this.maxCallNormalized) {
       reasons.push(
@@ -89,7 +127,10 @@ export class SessionBudgetGuard {
       );
     }
 
-    if (this.spentNormalized + normalizedUnits > this.sessionBudgetNormalized) {
+    if (
+      this.spentNormalized + this.reservedNormalized + normalizedUnits >
+      this.sessionBudgetNormalized
+    ) {
       reasons.push(
         `Quote would exceed remaining session budget ($${this.getRemainingSessionUsd()})`,
       );
@@ -101,6 +142,47 @@ export class SessionBudgetGuard {
       evaluatedAtomicAmount: option.atomicAmount,
       evaluatedFormattedAmount: option.formattedAmount,
       remainingSessionUsdEstimate: this.getRemainingSessionUsd(),
+    };
+  }
+
+  /**
+   * Atomically evaluates a payment option and reserves its normalized amount so
+   * concurrent requests cannot exceed the session budget. Call `commit()` after
+   * verified delivery/settlement or `release()` on failure/cancellation.
+   */
+  public reserveOption(
+    option: NormalizedPaymentOption,
+  ): BudgetReservationResult {
+    const policy = this.evaluateOption(option);
+    if (!policy.allowed || !option.kiteChain) {
+      return { allowed: false, policy };
+    }
+
+    const normalizedUnits = this.normalizeOptionAmount(option);
+    this.reservedNormalized += normalizedUnits;
+    let settled = false;
+
+    const reservation: BudgetReservation = {
+      commit: () => {
+        if (settled) return;
+        settled = true;
+        this.reservedNormalized -= normalizedUnits;
+        this.spentNormalized += normalizedUnits;
+      },
+      release: () => {
+        if (settled) return;
+        settled = true;
+        this.reservedNormalized -= normalizedUnits;
+      },
+    };
+
+    return {
+      allowed: true,
+      policy: {
+        ...policy,
+        remainingSessionUsdEstimate: this.getRemainingSessionUsd(),
+      },
+      reservation,
     };
   }
 }

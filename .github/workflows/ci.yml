@@ -28,3 +28,4 @@ jobs:
           node dist/cli.js --help
           node dist/cli.js --version
           node dist/cli.js --check-config --json
+          node dist/cli.js --simulate-local --json

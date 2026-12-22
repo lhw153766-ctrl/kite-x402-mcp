@@ -13,6 +13,7 @@ import {
 import { SessionBudgetGuard } from "./policy/budget.js";
 import { parsePaymentRequiredHeader } from "./x402/challenge.js";
 import { signEip3009Authorization } from "./x402/eip3009.js";
+import { runLocalSimulation } from "./x402/mock-server.js";
 import {
   checkKiteNetworkStatus,
   inspectEndpointQuote,
@@ -55,6 +56,7 @@ Options:
   --help                       Show this help message
   --version                    Show package version
   --check-config [--json]      Validate configuration offline
+  --simulate-local [--json]    Run loopback simulated x402 acceptance check
   --check-network [--json]     Probe Kite RPC and Pieverse Facilitator status
   --discover-services          Fetch & validate gokite-ai/kite-x402-services
   --network <id>               Network filter for --discover-services
@@ -91,6 +93,15 @@ async function main(): Promise<void> {
 
   if (args.includes("--version")) {
     console.log(readPackageVersion());
+    return;
+  }
+
+  if (args.includes("--simulate-local")) {
+    const report = await runLocalSimulation();
+    outputResult(report, asJson);
+    if (!report.ok) {
+      process.exitCode = 1;
+    }
     return;
   }
 
