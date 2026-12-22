@@ -9,7 +9,8 @@ kite-x402-mcp/
 │   │   ├── chains.ts          # Canonical Kite Mainnet/Testnet constants & BigInt unit math
 │   │   └── registry.ts        # Commit-pinned gokite-ai/kite-x402-services discovery & validation
 │   ├── policy/
-│   │   └── budget.ts          # Fail-closed SessionBudgetGuard (network, cap, allowlist & reservations)
+│   │   ├── budget.ts          # Fail-closed SessionBudgetGuard (network, cap, allowlist & reservations)
+│   │   └── ledger.ts          # Append-only redacted JSONL spend audit ledger & BigInt summaries
 │   ├── x402/
 │   │   ├── challenge.ts       # PAYMENT-REQUIRED & PAYMENT-RESPONSE Base64/Zod validation
 │   │   ├── client.ts          # Paid 402 retry client with atomic reservation commit/release

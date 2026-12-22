@@ -16,6 +16,7 @@ export interface RuntimeConfig {
   readonly rpcUrl: string;
   readonly facilitatorUrl: string;
   readonly httpTimeoutMs: number;
+  readonly ledgerPath?: string;
 }
 
 export interface ConfigValidationResult {
@@ -176,6 +177,8 @@ export function validateConfig(
     return { ok: false, errors, warnings };
   }
 
+  const ledgerPath = env.KITE_LEDGER_PATH?.trim() || undefined;
+
   return {
     ok: true,
     config: Object.freeze({
@@ -187,6 +190,7 @@ export function validateConfig(
       rpcUrl,
       facilitatorUrl,
       httpTimeoutMs,
+      ...(ledgerPath ? { ledgerPath } : {}),
     }),
     errors,
     warnings,

@@ -11,6 +11,7 @@ import {
   type ServiceStatus,
 } from "./kite/registry.js";
 import { SessionBudgetGuard } from "./policy/budget.js";
+import { SpendAuditLedger, emptyLedgerSummary } from "./policy/ledger.js";
 import { parsePaymentRequiredHeader } from "./x402/challenge.js";
 import { signEip3009Authorization } from "./x402/eip3009.js";
 import { runLocalSimulation } from "./x402/mock-server.js";
@@ -56,6 +57,8 @@ Options:
   --help                       Show this help message
   --version                    Show package version
   --check-config [--json]      Validate configuration offline
+  --ledger [--ledger-path P]   Show redacted spend ledger summary
+  --limit <n>                  Max ledger entries to return (default: 50)
   --simulate-local [--json]    Run loopback simulated x402 acceptance check
   --check-network [--json]     Probe Kite RPC and Pieverse Facilitator status
   --discover-services          Fetch & validate gokite-ai/kite-x402-services
@@ -127,6 +130,23 @@ async function main(): Promise<void> {
   }
 
   const config = loadConfig(process.env);
+
+  if (args.includes("--ledger")) {
+    const ledgerPath = getFlagValue(args, "--ledger-path") ?? config.ledgerPath;
+    const network = getFlagValue(args, "--network");
+    const rawLimit = getFlagValue(args, "--limit");
+    const limit = rawLimit !== undefined ? Number(rawLimit) : 50;
+    if (!Number.isSafeInteger(limit) || limit < 0) {
+      throw new Error("--limit must be a non-negative integer");
+    }
+    if (!ledgerPath) {
+      outputResult(emptyLedgerSummary(), asJson);
+      return;
+    }
+    const ledger = new SpendAuditLedger(ledgerPath);
+    outputResult(ledger.summarize({ network, limit }), asJson);
+    return;
+  }
 
   if (args.includes("--check-network")) {
     const status = await checkKiteNetworkStatus(config);

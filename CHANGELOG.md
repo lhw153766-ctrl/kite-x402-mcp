@@ -5,6 +5,9 @@ All notable changes to `kite-x402-mcp` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Persistent append-only JSONL spend audit ledger (`src/policy/ledger.ts`) with strict secret-free Zod schema, URL query/credential stripping, corrupted-line isolation, and exact per-network `BigInt` aggregation.
+- Optional ledger recording wired into `executePaidRequest` (`src/x402/client.ts`) and `KITE_LEDGER_PATH` in `src/config.ts`.
+- MCP tool `kite_get_spend_ledger` and CLI `--ledger` command with full test coverage in `tests/ledger.test.ts` and `tests/mcp.test.ts`.
 - Atomic in-flight budget reservation (`reserveOption` / `getLedgerSnapshot`) on `SessionBudgetGuard` (`src/policy/budget.ts`) to prevent concurrent overspending and ensure idempotent commit/release.
 - End-to-end Kite x402 paid request client (`src/x402/client.ts`) supporting `dryRun: true` default, automatic EIP-3009 signing retry, commit on `2xx`/`304`, and guaranteed reservation release on errors or non-2xx responses.
 - Ephemeral loopback mock server & CI self-check (`src/x402/mock-server.ts`, CLI `--simulate-local`) clearly marked `local-simulation-only`, plus concurrent contention & rollback tests in `tests/client.test.ts`.

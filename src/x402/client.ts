@@ -3,6 +3,7 @@ import type {
   PolicyEvaluationResult,
   SessionBudgetGuard,
 } from "../policy/budget.js";
+import type { SpendAuditLedger } from "../policy/ledger.js";
 import {
   parsePaymentRequiredHeader,
   parsePaymentResponseHeader,
@@ -28,6 +29,8 @@ export interface PaidRequestOptions {
   readonly signer?: Eip3009Signer;
   readonly payerAddress?: string;
   readonly authorization?: BuildAuthorizationOptions;
+  readonly ledger?: SpendAuditLedger;
+  readonly simulated?: boolean;
   readonly fetcher?: typeof fetch;
 }
 
@@ -160,6 +163,20 @@ export async function executePaidRequest(
 
   const reservationResult = guard.reserveOption(option);
   if (!reservationResult.allowed || !reservationResult.reservation) {
+    if (options.ledger && option.kiteChain) {
+      options.ledger.append({
+        kind: "policy_blocked",
+        network: option.kiteChain.network,
+        tokenSymbol: option.kiteChain.stablecoin.symbol,
+        payTo: option.payTo,
+        atomicAmount: option.atomicAmount,
+        formattedAmount: option.formattedAmount ?? option.atomicAmount,
+        targetUrl: url,
+        simulated: options.simulated ?? false,
+        httpStatus: 402,
+        reasons: reservationResult.policy.reasons,
+      });
+    }
     return {
       status: 402,
       body: initialBody,
@@ -172,6 +189,8 @@ export async function executePaidRequest(
 
   const reservation = reservationResult.reservation;
   let committed = false;
+  let recordedRelease = false;
+  const isSimulated = options.simulated ?? false;
   try {
     const payer = options.signer?.address ?? options.payerAddress;
     if (!payer) {
@@ -188,6 +207,20 @@ export async function executePaidRequest(
     const typedDataPreview = serializeTypedDataPreview(typedData);
 
     if (dryRun || !options.signer) {
+      if (options.ledger && option.kiteChain) {
+        options.ledger.append({
+          kind: "dry_run",
+          network: option.kiteChain.network,
+          tokenSymbol: option.kiteChain.stablecoin.symbol,
+          payTo: option.payTo,
+          atomicAmount: option.atomicAmount,
+          formattedAmount: option.formattedAmount ?? option.atomicAmount,
+          targetUrl: url,
+          simulated: isSimulated,
+          httpStatus: 402,
+        });
+        recordedRelease = true;
+      }
       return {
         status: 402,
         body: initialBody,
@@ -263,6 +296,24 @@ export async function executePaidRequest(
     if (isSettleableStatus(paidRes.status)) {
       reservation.commit();
       committed = true;
+      if (options.ledger) {
+        options.ledger.append({
+          kind: "payment_committed",
+          network: chain.network,
+          tokenSymbol: chain.stablecoin.symbol,
+          payTo: option.payTo,
+          atomicAmount: option.atomicAmount,
+          formattedAmount: option.formattedAmount ?? option.atomicAmount,
+          targetUrl: url,
+          txHash:
+            receipt?.transaction && /^0x[0-9a-fA-F]{64}$/.test(receipt.transaction)
+              ? receipt.transaction
+              : undefined,
+          explorerTxUrl: receipt?.explorerTxUrl,
+          simulated: isSimulated || receipt?.raw.simulated === true,
+          httpStatus: paidRes.status,
+        });
+      }
       return {
         status: paidRes.status,
         body: paidBody,
@@ -274,6 +325,22 @@ export async function executePaidRequest(
         paymentPreview: serializePaymentSignaturePreview(envelope),
         typedDataPreview,
       };
+    }
+
+    if (options.ledger) {
+      options.ledger.append({
+        kind: "payment_released",
+        network: chain.network,
+        tokenSymbol: chain.stablecoin.symbol,
+        payTo: option.payTo,
+        atomicAmount: option.atomicAmount,
+        formattedAmount: option.formattedAmount ?? option.atomicAmount,
+        targetUrl: url,
+        simulated: isSimulated || receipt?.raw.simulated === true,
+        httpStatus: paidRes.status,
+        reasons: [`Upstream returned HTTP ${paidRes.status}`],
+      });
+      recordedRelease = true;
     }
 
     return {
@@ -290,6 +357,23 @@ export async function executePaidRequest(
   } finally {
     if (!committed) {
       reservation.release();
+      if (!recordedRelease && options.ledger && option.kiteChain) {
+        try {
+          options.ledger.append({
+            kind: "payment_released",
+            network: option.kiteChain.network,
+            tokenSymbol: option.kiteChain.stablecoin.symbol,
+            payTo: option.payTo,
+            atomicAmount: option.atomicAmount,
+            formattedAmount: option.formattedAmount ?? option.atomicAmount,
+            targetUrl: url,
+            simulated: isSimulated,
+            reasons: ["Request failed or aborted before settlement"],
+          });
+        } catch {
+          /* preserve original error */
+        }
+      }
     }
   }
 }

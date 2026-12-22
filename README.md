@@ -35,8 +35,10 @@
    - Builds canonical EIP-712 `TransferWithAuthorization` payloads bound to `pieUSD` (v1, `2368`) / `USDC.e` (v2, `2366`), enforces `SessionBudgetGuard` before invoking any signer, defaults to `dryRun: true`, and supports offline signature verification plus redacted summaries.
 6. **Atomic Budget Reservations, x402 Client & Local Simulation** (`src/policy/budget.ts`, `src/x402/client.ts`, `src/x402/mock-server.ts`):
    - Supports atomic in-flight budget reservation (`reserveOption`), automatic `402` → sign → retry flow committing only on `2xx`/`304` and releasing on failures, plus a repeatable loopback mock acceptance check (`--simulate-local`, labeled `local-simulation-only`).
-7. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
-   - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`) over stdio for MCP-compatible AI clients.
+7. **Persistent Spend Audit Ledger** (`src/policy/ledger.ts`):
+   - Optional append-only JSONL ledger (`KITE_LEDGER_PATH`) enforcing a strict secret-free schema, stripping URL credentials/query params, isolating malformed lines, and computing exact `BigInt` committed totals across `pieUSD` and `USDC.e`.
+8. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+   - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`) over stdio for MCP-compatible AI clients.
 
 ---
 
@@ -101,6 +103,7 @@ node dist/cli.js serve
 | `KITE_RPC_URL` | Network default | Override Kite JSON-RPC endpoint |
 | `KITE_FACILITATOR_URL` | `https://facilitator.pieverse.io/v2` | Pieverse x402 Facilitator base URL (`/v2`) |
 | `KITE_HTTP_TIMEOUT_MS` | `8000` | HTTP request timeout in milliseconds (`1000`–`60000`) |
+| `KITE_LEDGER_PATH` | *(unset)* | Optional path to append-only redacted JSONL spend audit ledger |
 
 ---
 

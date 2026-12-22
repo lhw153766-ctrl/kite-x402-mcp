@@ -4,6 +4,11 @@ import { z } from "zod";
 import type { RuntimeConfig } from "../config.js";
 import { resolveKiteNetwork } from "../kite/chains.js";
 import { SessionBudgetGuard } from "../policy/budget.js";
+import {
+  LEDGER_ENTRY_KINDS,
+  SpendAuditLedger,
+  emptyLedgerSummary,
+} from "../policy/ledger.js";
 import { parsePaymentRequiredHeader } from "../x402/challenge.js";
 import { signEip3009Authorization } from "../x402/eip3009.js";
 import {
@@ -313,6 +318,61 @@ export function createKiteMcpServer(
           policy: prepared.policy,
           ...(prepared.preview ? { typedDataPreview: prepared.preview } : {}),
         });
+      } catch (err) {
+        return jsonToolResponse(
+          { error: err instanceof Error ? err.message : String(err) },
+          true,
+        );
+      }
+    },
+  );
+
+  server.registerTool(
+    "kite_get_spend_ledger",
+    {
+      title: "Get Kite Spend Audit Ledger Summary",
+      description:
+        "Reads the configured JSONL spend audit ledger (KITE_LEDGER_PATH) and returns redacted records plus exact per-network committed totals without exposing secrets or signatures.",
+      inputSchema: {
+        network: z
+          .string()
+          .optional()
+          .describe("Optional network filter (testnet, mainnet, 2368, 2366, eip155:2368, eip155:2366)."),
+        kind: z
+          .enum(LEDGER_ENTRY_KINDS)
+          .optional()
+          .describe("Optional event kind filter."),
+        includeSimulated: z
+          .boolean()
+          .optional()
+          .describe("Whether to include simulated/mock entries (default: true)."),
+        limit: z
+          .number()
+          .int()
+          .min(0)
+          .max(200)
+          .optional()
+          .describe("Maximum number of most recent entries to return (default: 50)."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ network, kind, includeSimulated, limit }) => {
+      try {
+        if (!config.ledgerPath) {
+          return jsonToolResponse(emptyLedgerSummary());
+        }
+        const ledger = new SpendAuditLedger(config.ledgerPath);
+        const summary = ledger.summarize({
+          network,
+          kind,
+          includeSimulated,
+          limit,
+        });
+        return jsonToolResponse(summary);
       } catch (err) {
         return jsonToolResponse(
           { error: err instanceof Error ? err.message : String(err) },

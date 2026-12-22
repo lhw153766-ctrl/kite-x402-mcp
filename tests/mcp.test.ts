@@ -96,9 +96,18 @@ categories: [weather, data]
       "kite_check_testnet_status",
       "kite_discover_services",
       "kite_get_network_info",
+      "kite_get_spend_ledger",
       "kite_inspect_x402_challenge",
       "kite_prepare_eip3009_payment",
     ]);
+
+    const ledgerRes = await client.callTool({
+      name: "kite_get_spend_ledger",
+      arguments: {},
+    });
+    const ledgerJson = parseToolJson(ledgerRes);
+    assert.equal(ledgerJson.configured, false);
+    assert.equal(ledgerJson.totalCommittedUsd, "0");
 
     const discoverRes = await client.callTool({
       name: "kite_discover_services",

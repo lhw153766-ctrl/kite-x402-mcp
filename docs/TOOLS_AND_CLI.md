@@ -10,6 +10,7 @@ Run via `node dist/cli.js <command>` or `npm run dev -- <command>`:
 | `--version` | Print package version from `package.json` | `0` |
 | `--check-config [--json]` | Validate environment variables offline without network calls | `0` valid, `1` invalid |
 | `--simulate-local [--json]` | Run repeatable loopback simulated x402 acceptance checks (`local-simulation-only`) | `0` passed, `1` failed |
+| `--ledger [--ledger-path P] [--network ID] [--limit N] [--json]` | Read redacted JSONL spend ledger summary and exact totals | `0` success, `1` error |
 | `--check-network [--json]` | Check Kite RPC (`eth_blockNumber`) and Facilitator (`/supported`) | `0` reachable, `1` failure |
 | `--discover-services [--network ...] [--status ...] [--category ...] [--query ...] [--max-price-usd ...] [--json]` | Fetch, validate, and filter `gokite-ai/kite-x402-services` manifests | `0` success, `1` error |
 | `--inspect-header <b64> [--json]` | Decode and policy-check a raw Base64 `PAYMENT-REQUIRED` header offline | `0` valid, `1` error |
@@ -61,6 +62,11 @@ Evaluates a `PAYMENT-REQUIRED` header against `SessionBudgetGuard` and returns a
   - `payerAddress` (string): Payer EVM address (`0x...`).
   - `optionIndex` (optional integer, default `0`): Index into `accepts[]`.
   - `ttlSeconds` (optional integer, `1`–`3600`): Authorization validity duration.
+
+### 6. `kite_get_spend_ledger`
+Reads the configured append-only JSONL spend audit ledger (`KITE_LEDGER_PATH`) and returns redacted records (no signatures, keys, or query strings) plus exact per-network committed totals.
+
+- **Input**: `network?`, `kind?`, `includeSimulated?`, `limit?` (`0`–`200`, default `50`).
 
 ---
 
