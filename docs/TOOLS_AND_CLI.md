@@ -12,6 +12,8 @@ Run via `node dist/cli.js <command>` or `npm run dev -- <command>`:
 | `--simulate-local [--json]` | Run repeatable loopback simulated x402 acceptance checks (`local-simulation-only`) | `0` passed, `1` failed |
 | `--ledger [--ledger-path P] [--network ID] [--limit N] [--json]` | Read redacted JSONL spend ledger summary and exact totals | `0` success, `1` error |
 | `--check-network [--json]` | Check Kite RPC (`eth_blockNumber`) and Facilitator (`/supported`) | `0` reachable, `1` failure |
+| `--balance <0xAddress> [--network ID] [--json]` | Read native `KITE` and canonical stablecoin balances (read-only) | `0` success, `1` error |
+| `--verify-tx <0xHash> [--network ID] [--pay-to ADDR] [--min-amount N] [--json]` | Verify receipt and canonical `Transfer` logs | `0` matched/found, `1` missing/mismatch |
 | `--discover-services [--network ...] [--status ...] [--category ...] [--query ...] [--max-price-usd ...] [--json]` | Fetch, validate, and filter `gokite-ai/kite-x402-services` manifests | `0` success, `1` error |
 | `--inspect-header <b64> [--json]` | Decode and policy-check a raw Base64 `PAYMENT-REQUIRED` header offline | `0` valid, `1` error |
 | `--prepare-payment <b64> --payer <0xAddress> [--option-index N] [--ttl-seconds N] [--json]` | Policy-check and generate an unsigned EIP-3009 `TransferWithAuthorization` preview | `0` allowed, `1` blocked/error |
@@ -67,6 +69,16 @@ Evaluates a `PAYMENT-REQUIRED` header against `SessionBudgetGuard` and returns a
 Reads the configured append-only JSONL spend audit ledger (`KITE_LEDGER_PATH`) and returns redacted records (no signatures, keys, or query strings) plus exact per-network committed totals.
 
 - **Input**: `network?`, `kind?`, `includeSimulated?`, `limit?` (`0`–`200`, default `50`).
+
+### 7. `kite_get_wallet_balances`
+Reads native `KITE` gas balance and canonical `pieUSD` (`2368`) / `USDC.e` (`2366`) balance via `viem` without private keys.
+
+- **Input**: `address` (`0x...`), `network?`.
+
+### 8. `kite_verify_receipt`
+Fetches a Kite transaction receipt, parses ERC-20 `Transfer` logs emitted strictly by the canonical stablecoin contract (ignoring spoofed tokens), and optionally verifies `expectedPayTo` and `expectedMinAtomicAmount`.
+
+- **Input**: `txHash` (`0x...`), `network?`, `expectedPayTo?`, `expectedMinAtomicAmount?`.
 
 ---
 

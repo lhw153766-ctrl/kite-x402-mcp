@@ -97,8 +97,10 @@ categories: [weather, data]
       "kite_discover_services",
       "kite_get_network_info",
       "kite_get_spend_ledger",
+      "kite_get_wallet_balances",
       "kite_inspect_x402_challenge",
       "kite_prepare_eip3009_payment",
+      "kite_verify_receipt",
     ]);
 
     const ledgerRes = await client.callTool({

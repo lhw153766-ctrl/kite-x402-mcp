@@ -2,6 +2,11 @@
 import { readFileSync } from "node:fs";
 import dotenv from "dotenv";
 import { loadConfig, validateConfig } from "./config.js";
+import { resolveKiteNetwork } from "./kite/chains.js";
+import {
+  getKiteWalletBalances,
+  verifyKiteTransactionReceipt,
+} from "./kite/onchain.js";
 import {
   KiteServiceRegistryClient,
   SERVICE_CATEGORIES,
@@ -61,6 +66,10 @@ Options:
   --limit <n>                  Max ledger entries to return (default: 50)
   --simulate-local [--json]    Run loopback simulated x402 acceptance check
   --check-network [--json]     Probe Kite RPC and Pieverse Facilitator status
+  --balance <0xAddress>        Read native KITE & stablecoin balances (read-only)
+  --verify-tx <0xHash>         Verify Kite receipt & canonical Transfer logs
+  --pay-to <0xAddress>         Expected recipient for --verify-tx
+  --min-amount <atomic>        Minimum atomic transfer amount for --verify-tx
   --discover-services          Fetch & validate gokite-ai/kite-x402-services
   --network <id>               Network filter for --discover-services
   --status <draft|testnet|live> Status filter for --discover-services
@@ -152,6 +161,43 @@ async function main(): Promise<void> {
     const status = await checkKiteNetworkStatus(config);
     outputResult(status, asJson);
     if (!status.rpcReachable || !status.facilitatorReachable) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (args.includes("--balance")) {
+    const address = getFlagValue(args, "--balance")!;
+    const network = getFlagValue(args, "--network");
+    const chain = network ? resolveKiteNetwork(network) : config.defaultNetwork;
+    if (!chain) {
+      throw new Error(`Unsupported --network "${network}"`);
+    }
+    const report = await getKiteWalletBalances(address, chain, {
+      rpcUrl: !network ? config.rpcUrl : undefined,
+      timeoutMs: config.httpTimeoutMs,
+    });
+    outputResult(report, asJson);
+    return;
+  }
+
+  if (args.includes("--verify-tx")) {
+    const txHash = getFlagValue(args, "--verify-tx")!;
+    const network = getFlagValue(args, "--network");
+    const expectedPayTo = getFlagValue(args, "--pay-to");
+    const expectedMinAtomicAmount = getFlagValue(args, "--min-amount");
+    const chain = network ? resolveKiteNetwork(network) : config.defaultNetwork;
+    if (!chain) {
+      throw new Error(`Unsupported --network "${network}"`);
+    }
+    const report = await verifyKiteTransactionReceipt(txHash, chain, {
+      expectedPayTo,
+      expectedMinAtomicAmount,
+      rpcUrl: !network ? config.rpcUrl : undefined,
+      timeoutMs: config.httpTimeoutMs,
+    });
+    outputResult(report, asJson);
+    if (!report.found || report.settlementMatched === false) {
       process.exitCode = 1;
     }
     return;

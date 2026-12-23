@@ -3,6 +3,12 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import type { RuntimeConfig } from "../config.js";
 import { resolveKiteNetwork } from "../kite/chains.js";
+import {
+  getKiteWalletBalances,
+  verifyKiteTransactionReceipt,
+  type KiteBalanceReaderClient,
+  type KiteReceiptReaderClient,
+} from "../kite/onchain.js";
 import { SessionBudgetGuard } from "../policy/budget.js";
 import {
   LEDGER_ENTRY_KINDS,
@@ -26,6 +32,8 @@ export interface McpServerDependencies {
   readonly fetcher?: typeof fetch;
   readonly version?: string;
   readonly registryClient?: KiteServiceRegistryClient;
+  readonly balanceClient?: KiteBalanceReaderClient;
+  readonly receiptClient?: KiteReceiptReaderClient;
 }
 
 function jsonToolResponse(payload: unknown, isError = false) {
@@ -373,6 +381,100 @@ export function createKiteMcpServer(
           limit,
         });
         return jsonToolResponse(summary);
+      } catch (err) {
+        return jsonToolResponse(
+          { error: err instanceof Error ? err.message : String(err) },
+          true,
+        );
+      }
+    },
+  );
+
+  server.registerTool(
+    "kite_get_wallet_balances",
+    {
+      title: "Get Kite Wallet Balances",
+      description:
+        "Reads native KITE balance and canonical x402 stablecoin balance (pieUSD on Testnet / USDC.e on Mainnet) for an address without private keys.",
+      inputSchema: {
+        address: z.string().describe("EVM wallet address (0x...)."),
+        network: z
+          .string()
+          .optional()
+          .describe("Optional network identifier (defaults to configured KITE_NETWORK)."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ address, network }) => {
+      try {
+        const chain = network
+          ? resolveKiteNetwork(network)
+          : config.defaultNetwork;
+        if (!chain) {
+          return jsonToolResponse({ error: `Unsupported Kite network "${network}".` }, true);
+        }
+        const report = await getKiteWalletBalances(address, chain, {
+          rpcUrl: !network ? config.rpcUrl : undefined,
+          timeoutMs: config.httpTimeoutMs,
+          client: deps.balanceClient,
+        });
+        return jsonToolResponse(report);
+      } catch (err) {
+        return jsonToolResponse(
+          { error: err instanceof Error ? err.message : String(err) },
+          true,
+        );
+      }
+    },
+  );
+
+  server.registerTool(
+    "kite_verify_receipt",
+    {
+      title: "Verify Kite Transaction Receipt",
+      description:
+        "Fetches an on-chain Kite transaction receipt, extracts canonical stablecoin Transfer events (ignoring spoofed tokens), and optionally verifies recipient/amount.",
+      inputSchema: {
+        txHash: z.string().describe("32-byte transaction hash (0x...)."),
+        network: z
+          .string()
+          .optional()
+          .describe("Optional network identifier (defaults to configured KITE_NETWORK)."),
+        expectedPayTo: z
+          .string()
+          .optional()
+          .describe("Optional expected recipient EVM address."),
+        expectedMinAtomicAmount: z
+          .string()
+          .optional()
+          .describe("Optional minimum expected atomic transfer amount."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ txHash, network, expectedPayTo, expectedMinAtomicAmount }) => {
+      try {
+        const chain = network
+          ? resolveKiteNetwork(network)
+          : config.defaultNetwork;
+        if (!chain) {
+          return jsonToolResponse({ error: `Unsupported Kite network "${network}".` }, true);
+        }
+        const report = await verifyKiteTransactionReceipt(txHash, chain, {
+          expectedPayTo,
+          expectedMinAtomicAmount,
+          rpcUrl: !network ? config.rpcUrl : undefined,
+          timeoutMs: config.httpTimeoutMs,
+          client: deps.receiptClient,
+        });
+        return jsonToolResponse(report);
       } catch (err) {
         return jsonToolResponse(
           { error: err instanceof Error ? err.message : String(err) },

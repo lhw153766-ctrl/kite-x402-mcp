@@ -7,6 +7,7 @@ kite-x402-mcp/
 ├── src/
 │   ├── kite/
 │   │   ├── chains.ts          # Canonical Kite Mainnet/Testnet constants & BigInt unit math
+│   │   ├── onchain.ts         # Read-only KITE/pieUSD/USDC.e balance & Transfer receipt verifier
 │   │   └── registry.ts        # Commit-pinned gokite-ai/kite-x402-services discovery & validation
 │   ├── policy/
 │   │   ├── budget.ts          # Fail-closed SessionBudgetGuard (network, cap, allowlist & reservations)

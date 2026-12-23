@@ -37,8 +37,10 @@
    - Supports atomic in-flight budget reservation (`reserveOption`), automatic `402` → sign → retry flow committing only on `2xx`/`304` and releasing on failures, plus a repeatable loopback mock acceptance check (`--simulate-local`, labeled `local-simulation-only`).
 7. **Persistent Spend Audit Ledger** (`src/policy/ledger.ts`):
    - Optional append-only JSONL ledger (`KITE_LEDGER_PATH`) enforcing a strict secret-free schema, stripping URL credentials/query params, isolating malformed lines, and computing exact `BigInt` committed totals across `pieUSD` and `USDC.e`.
-8. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
-   - Exposes MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`) over stdio for MCP-compatible AI clients.
+8. **On-Chain Read-Only Balances & Receipt Verifier** (`src/kite/onchain.ts`):
+   - Queries native `KITE` and canonical `pieUSD` / `USDC.e` balances and verifies on-chain `Transfer` logs while ignoring spoofed token contracts.
+9. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+   - Exposes 8 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`) over stdio for MCP-compatible AI clients.
 
 ---
 

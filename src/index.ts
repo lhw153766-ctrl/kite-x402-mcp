@@ -1,4 +1,5 @@
 export * from "./kite/chains.js";
+export * from "./kite/onchain.js";
 export * from "./kite/registry.js";
 export * from "./config.js";
 export * from "./x402/challenge.js";

@@ -5,6 +5,8 @@ All notable changes to `kite-x402-mcp` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Read-only on-chain balance checker (`getKiteWalletBalances`) and receipt verifier (`verifyKiteTransactionReceipt`) in `src/kite/onchain.ts`, filtering ERC-20 `Transfer` logs strictly to canonical `pieUSD` / `USDC.e` contracts.
+- MCP tools `kite_get_wallet_balances` and `kite_verify_receipt` plus CLI flags `--balance` and `--verify-tx`, with unit tests in `tests/onchain.test.ts`.
 - Persistent append-only JSONL spend audit ledger (`src/policy/ledger.ts`) with strict secret-free Zod schema, URL query/credential stripping, corrupted-line isolation, and exact per-network `BigInt` aggregation.
 - Optional ledger recording wired into `executePaidRequest` (`src/x402/client.ts`) and `KITE_LEDGER_PATH` in `src/config.ts`.
 - MCP tool `kite_get_spend_ledger` and CLI `--ledger` command with full test coverage in `tests/ledger.test.ts` and `tests/mcp.test.ts`.
