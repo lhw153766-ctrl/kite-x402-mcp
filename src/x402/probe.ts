@@ -7,6 +7,7 @@ import {
   SessionBudgetGuard,
   type PolicyEvaluationResult,
 } from "../policy/budget.js";
+import { assertSafeTargetUrl, type SafeTargetUrlOptions } from "./ssrf.js";
 
 const MAX_RESPONSE_BODY_BYTES = 64 * 1024;
 
@@ -69,19 +70,13 @@ export async function inspectEndpointQuote(
   config: RuntimeConfig,
   method: "GET" | "POST" = "GET",
   fetcher: typeof fetch = fetch,
+  urlOptions: SafeTargetUrlOptions = {},
 ): Promise<UrlInspectionReport> {
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(targetUrl);
-  } catch {
-    throw new Error(`Invalid target URL: "${targetUrl}"`);
-  }
-  if (!["http:", "https:"].includes(parsedUrl.protocol)) {
-    throw new Error("Target URL must use http: or https:");
-  }
-  if (parsedUrl.username || parsedUrl.password) {
-    throw new Error("Target URL must not contain embedded credentials");
-  }
+  const parsedUrl = await assertSafeTargetUrl(targetUrl, {
+    allowPrivateNetwork:
+      urlOptions.allowPrivateNetwork ?? Boolean(config.allowPrivateUrls),
+    dnsLookup: urlOptions.dnsLookup,
+  });
 
   const response = await fetcher(parsedUrl.toString(), {
     method,

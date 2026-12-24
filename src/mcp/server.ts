@@ -18,6 +18,12 @@ import {
 import { parsePaymentRequiredHeader } from "../x402/challenge.js";
 import { signEip3009Authorization } from "../x402/eip3009.js";
 import {
+  PAYMENT_SIGNATURE_HEADER_NAMES,
+  buildKpassSessionCommand,
+  parsePassportExecutionOutput,
+  parsePaymentSignatureHeader,
+} from "../x402/passport.js";
+import {
   KiteServiceRegistryClient,
   SERVICE_CATEGORIES,
   SERVICE_STATUSES,
@@ -475,6 +481,93 @@ export function createKiteMcpServer(
           client: deps.receiptClient,
         });
         return jsonToolResponse(report);
+      } catch (err) {
+        return jsonToolResponse(
+          { error: err instanceof Error ? err.message : String(err) },
+          true,
+        );
+      }
+    },
+  );
+
+  server.registerTool(
+    "kite_inspect_payment_envelope",
+    {
+      title: "Inspect Payment Envelope or Passport Output",
+      description:
+        "Redacts and validates a PAYMENT-SIGNATURE / legacy X-PAYMENT header, reconciles `kpass session execute --output json` output, or builds a read-only `kpass` command preview without executing payments or echoing secrets.",
+      inputSchema: {
+        paymentSignatureHeader: z
+          .string()
+          .optional()
+          .describe("Base64 PAYMENT-SIGNATURE or legacy X-PAYMENT header value."),
+        headerName: z
+          .enum(PAYMENT_SIGNATURE_HEADER_NAMES)
+          .optional()
+          .describe("Header name for paymentSignatureHeader (default: PAYMENT-SIGNATURE)."),
+        passportOutputJson: z
+          .string()
+          .optional()
+          .describe("Raw JSON output emitted by `kpass session execute --output json`."),
+        kpassUrl: z
+          .string()
+          .optional()
+          .describe("Target URL to generate a read-only `kpass session execute` command preview."),
+        kpassSessionId: z
+          .string()
+          .optional()
+          .describe("Approved Passport session ID for the command preview."),
+        kpassMethod: z
+          .enum(["GET", "POST"])
+          .optional()
+          .describe("HTTP method for the `kpass` command preview (default: GET)."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({
+      paymentSignatureHeader,
+      headerName,
+      passportOutputJson,
+      kpassUrl,
+      kpassSessionId,
+      kpassMethod,
+    }) => {
+      try {
+        if (paymentSignatureHeader) {
+          return jsonToolResponse({
+            mode: "payment-header",
+            summary: parsePaymentSignatureHeader(
+              paymentSignatureHeader,
+              headerName ?? "PAYMENT-SIGNATURE",
+            ),
+          });
+        }
+        if (passportOutputJson) {
+          return jsonToolResponse({
+            mode: "passport-reconcile",
+            summary: parsePassportExecutionOutput(passportOutputJson),
+          });
+        }
+        if (kpassUrl && kpassSessionId) {
+          const preview = await buildKpassSessionCommand({
+            url: kpassUrl,
+            sessionId: kpassSessionId,
+            method: kpassMethod ?? "GET",
+            allowPrivateNetwork: Boolean(config.allowPrivateUrls),
+          });
+          return jsonToolResponse({ mode: "kpass-command-preview", preview });
+        }
+        return jsonToolResponse(
+          {
+            error:
+              "Provide 'paymentSignatureHeader', 'passportOutputJson', or both 'kpassUrl' and 'kpassSessionId'.",
+          },
+          true,
+        );
       } catch (err) {
         return jsonToolResponse(
           { error: err instanceof Error ? err.message : String(err) },

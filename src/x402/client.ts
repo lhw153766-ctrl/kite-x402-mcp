@@ -17,6 +17,7 @@ import {
   type Eip3009Signer,
   type PaymentSignatureEnvelope,
 } from "./eip3009.js";
+import { assertSafeTargetUrl, type DnsLookupFn } from "./ssrf.js";
 
 const MAX_RESPONSE_BODY_BYTES = 128 * 1024;
 
@@ -32,6 +33,8 @@ export interface PaidRequestOptions {
   readonly ledger?: SpendAuditLedger;
   readonly simulated?: boolean;
   readonly fetcher?: typeof fetch;
+  readonly allowPrivateNetwork?: boolean;
+  readonly dnsLookup?: DnsLookupFn;
 }
 
 export interface PaidRequestResult {
@@ -72,22 +75,6 @@ async function readBoundedText(
   return Buffer.concat(chunks).toString("utf8");
 }
 
-function validateTargetUrl(rawUrl: string): URL {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    throw new Error(`Invalid target URL: "${rawUrl}"`);
-  }
-  if (!["http:", "https:"].includes(parsed.protocol)) {
-    throw new Error("Target URL must use http: or https:");
-  }
-  if (parsed.username || parsed.password) {
-    throw new Error("Target URL must not contain embedded credentials");
-  }
-  return parsed;
-}
-
 function isSettleableStatus(status: number): boolean {
   return (status >= 200 && status < 300) || status === 304;
 }
@@ -106,7 +93,13 @@ export async function executePaidRequest(
   guard: SessionBudgetGuard,
   options: PaidRequestOptions = {},
 ): Promise<PaidRequestResult> {
-  const url = validateTargetUrl(targetUrl).toString();
+  const url = (
+    await assertSafeTargetUrl(targetUrl, {
+      allowPrivateNetwork:
+        options.allowPrivateNetwork ?? Boolean(config.allowPrivateUrls),
+      dnsLookup: options.dnsLookup,
+    })
+  ).toString();
   const method = options.method ?? "GET";
   const dryRun = options.dryRun ?? true;
   const fetcher = options.fetcher ?? fetch;

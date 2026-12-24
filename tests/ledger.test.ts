@@ -102,16 +102,19 @@ test("executePaidRequest records dry_run, committed, released, and blocked event
       dryRun: true,
       payerAddress: signer.address,
       ledger,
+      allowPrivateNetwork: true,
     });
     await executePaidRequest(`${server.origin}/v1/ok`, config, guard, {
       dryRun: false,
       signer,
       ledger,
+      allowPrivateNetwork: true,
     });
     await executePaidRequest(`${server.origin}/v1/fail`, config, guard, {
       dryRun: false,
       signer,
       ledger,
+      allowPrivateNetwork: true,
     });
 
     const restrictedGuard = new SessionBudgetGuard(
@@ -124,6 +127,7 @@ test("executePaidRequest records dry_run, committed, released, and blocked event
       dryRun: false,
       signer,
       ledger,
+      allowPrivateNetwork: true,
     });
 
     const summary = ledger.summarize();

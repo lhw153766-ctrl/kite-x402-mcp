@@ -39,9 +39,16 @@ test("inspectEndpointQuote parses 402 quote from a local HTTP server without sig
     const addr = server.address();
     assert.ok(addr && typeof addr === "object");
     const config = loadConfig({ KITE_NETWORK: "testnet" });
+    await assert.rejects(
+      () => inspectEndpointQuote(`http://127.0.0.1:${addr.port}/v1/forecast`, config),
+      /loopback IPv4/,
+    );
     const report = await inspectEndpointQuote(
       `http://127.0.0.1:${addr.port}/v1/forecast`,
       config,
+      "GET",
+      fetch,
+      { allowPrivateNetwork: true },
     );
     assert.equal(report.httpStatus, 402);
     assert.equal(report.challenge?.options[0]?.formattedAmount, "0.001");

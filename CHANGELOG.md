@@ -5,6 +5,9 @@ All notable changes to `kite-x402-mcp` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- SSRF / private-network URL guard (`src/x402/ssrf.ts`) blocking loopback, RFC1918, CGNAT, link-local/cloud metadata, ULA, and IPv4-mapped IPv6 targets (including DNS resolution checks) by default, controlled via `KITE_ALLOW_PRIVATE_URLS`.
+- Kite Passport (`kpass`) & payment header helper (`src/x402/passport.ts`) aligned with `gokite-ai/kite-x402-axum`: redacted `PAYMENT-SIGNATURE` / legacy `X-PAYMENT` envelope validation with bounded JSON depth, read-only `kpass session execute` command preview, and JSON output reconciliation.
+- MCP tool `kite_inspect_payment_envelope` and CLI flags `--inspect-payment-header` / `--passport-reconcile`, with tests in `tests/ssrf.test.ts` and `tests/passport.test.ts`.
 - Read-only on-chain balance checker (`getKiteWalletBalances`) and receipt verifier (`verifyKiteTransactionReceipt`) in `src/kite/onchain.ts`, filtering ERC-20 `Transfer` logs strictly to canonical `pieUSD` / `USDC.e` contracts.
 - MCP tools `kite_get_wallet_balances` and `kite_verify_receipt` plus CLI flags `--balance` and `--verify-tx`, with unit tests in `tests/onchain.test.ts`.
 - Persistent append-only JSONL spend audit ledger (`src/policy/ledger.ts`) with strict secret-free Zod schema, URL query/credential stripping, corrupted-line isolation, and exact per-network `BigInt` aggregation.

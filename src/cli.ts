@@ -21,6 +21,12 @@ import { parsePaymentRequiredHeader } from "./x402/challenge.js";
 import { signEip3009Authorization } from "./x402/eip3009.js";
 import { runLocalSimulation } from "./x402/mock-server.js";
 import {
+  PAYMENT_SIGNATURE_HEADER_NAMES,
+  parsePassportExecutionOutput,
+  parsePaymentSignatureHeader,
+  type PaymentSignatureHeaderName,
+} from "./x402/passport.js";
+import {
   checkKiteNetworkStatus,
   inspectEndpointQuote,
 } from "./x402/probe.js";
@@ -77,6 +83,9 @@ Options:
   --query <text>               Keyword filter for --discover-services
   --max-price-usd <amount>     Max endpoint price filter for --discover-services
   --inspect-header <b64>       Decode and policy-check a PAYMENT-REQUIRED header
+  --inspect-payment-header <b64> Redact and validate PAYMENT-SIGNATURE / X-PAYMENT
+  --header-name <name>         Header name (PAYMENT-SIGNATURE or X-PAYMENT)
+  --passport-reconcile <json>  Redact and reconcile kpass session JSON output
   --prepare-payment <b64>      Build an unsigned EIP-3009 dry-run preview
   --payer <0xAddress>          Payer address for --prepare-payment
   --option-index <n>           accepts[] option index (default: 0)
@@ -284,6 +293,39 @@ async function main(): Promise<void> {
       asJson,
     );
     if (!prepared.allowed) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (args.includes("--inspect-payment-header")) {
+    const header = getFlagValue(args, "--inspect-payment-header")!;
+    const rawHeaderName = getFlagValue(args, "--header-name") ?? "PAYMENT-SIGNATURE";
+    if (
+      !PAYMENT_SIGNATURE_HEADER_NAMES.includes(
+        rawHeaderName as PaymentSignatureHeaderName,
+      )
+    ) {
+      throw new Error(
+        `Invalid --header-name "${rawHeaderName}" (expected ${PAYMENT_SIGNATURE_HEADER_NAMES.join(" or ")})`,
+      );
+    }
+    const summary = parsePaymentSignatureHeader(
+      header,
+      rawHeaderName as PaymentSignatureHeaderName,
+    );
+    outputResult(summary, asJson);
+    if (!summary.validForKite) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (args.includes("--passport-reconcile")) {
+    const rawJson = getFlagValue(args, "--passport-reconcile")!;
+    const summary = parsePassportExecutionOutput(rawJson);
+    outputResult(summary, asJson);
+    if (summary.warnings.length > 0) {
       process.exitCode = 1;
     }
     return;

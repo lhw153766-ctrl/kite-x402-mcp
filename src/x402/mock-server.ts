@@ -191,7 +191,7 @@ export async function runLocalSimulation(): Promise<LocalSimulationReport> {
       `${server.origin}/v1/ok`,
       config,
       guard,
-      { dryRun: true, payerAddress: signer.address },
+      { dryRun: true, payerAddress: signer.address, allowPrivateNetwork: true },
     );
     checks.push({
       name: "unpaid_challenge_402_and_dry_run",
@@ -208,7 +208,7 @@ export async function runLocalSimulation(): Promise<LocalSimulationReport> {
       `${server.origin}/v1/ok`,
       config,
       guard,
-      { dryRun: false, signer },
+      { dryRun: false, signer, allowPrivateNetwork: true },
     );
     checks.push({
       name: "paid_success_commits_budget_and_parses_receipt",
@@ -225,7 +225,7 @@ export async function runLocalSimulation(): Promise<LocalSimulationReport> {
       `${server.origin}/v1/fail`,
       config,
       guard,
-      { dryRun: false, signer },
+      { dryRun: false, signer, allowPrivateNetwork: true },
     );
     checks.push({
       name: "upstream_502_releases_budget_reservation",

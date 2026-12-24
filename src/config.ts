@@ -17,6 +17,7 @@ export interface RuntimeConfig {
   readonly facilitatorUrl: string;
   readonly httpTimeoutMs: number;
   readonly ledgerPath?: string;
+  readonly allowPrivateUrls?: boolean;
 }
 
 export interface ConfigValidationResult {
@@ -178,6 +179,13 @@ export function validateConfig(
   }
 
   const ledgerPath = env.KITE_LEDGER_PATH?.trim() || undefined;
+  const rawAllowPrivate = env.KITE_ALLOW_PRIVATE_URLS?.trim().toLowerCase();
+  const allowPrivateUrls = rawAllowPrivate === "true" || rawAllowPrivate === "1";
+  if (allowPrivateUrls) {
+    warnings.push(
+      "KITE_ALLOW_PRIVATE_URLS is enabled; SSRF protection for loopback/private hosts is disabled.",
+    );
+  }
 
   return {
     ok: true,
@@ -191,6 +199,7 @@ export function validateConfig(
       facilitatorUrl,
       httpTimeoutMs,
       ...(ledgerPath ? { ledgerPath } : {}),
+      ...(allowPrivateUrls ? { allowPrivateUrls: true } : {}),
     }),
     errors,
     warnings,

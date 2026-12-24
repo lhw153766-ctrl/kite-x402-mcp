@@ -39,8 +39,11 @@
    - Optional append-only JSONL ledger (`KITE_LEDGER_PATH`) enforcing a strict secret-free schema, stripping URL credentials/query params, isolating malformed lines, and computing exact `BigInt` committed totals across `pieUSD` and `USDC.e`.
 8. **On-Chain Read-Only Balances & Receipt Verifier** (`src/kite/onchain.ts`):
    - Queries native `KITE` and canonical `pieUSD` / `USDC.e` balances and verifies on-chain `Transfer` logs while ignoring spoofed token contracts.
-9. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
-   - Exposes 8 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`) over stdio for MCP-compatible AI clients.
+9. **SSRF Guard & Kite Passport (`kpass`) Compatibility** (`src/x402/ssrf.ts`, `src/x402/passport.ts`):
+   - Blocks loopback, RFC1918, link-local/metadata (`169.254.169.254`), CGNAT, ULA, and IPv4-mapped IPv6 targets (including DNS resolution checks) by default (`KITE_ALLOW_PRIVATE_URLS=false`).
+   - Validates and redacts `PAYMENT-SIGNATURE` and legacy `X-PAYMENT` envelopes (aligned with `gokite-ai/kite-x402-axum`), generates read-only `kpass session execute` command previews, and reconciles Passport JSON outputs without spawning subprocesses or echoing secrets.
+10. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+    - Exposes 9 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`, `kite_inspect_payment_envelope`) over stdio for MCP-compatible AI clients.
 
 ---
 
@@ -48,7 +51,7 @@
 
 - **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` / `executePaidRequest` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
 - **Simulated / Local Test Fixtures**: `--simulate-local` and unit tests use ephemeral `generatePrivateKey()` accounts, loopback HTTP servers, and synthetic transaction hashes marked `simulated: true`; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: Persistent audit ledger, on-chain balance/receipt verification, Passport (`kpass`) envelope helper, and multi-option selector are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Planned Milestones**: Multi-option payment selector, batch `doctor` CLI command, and `v0.2.0` release packaging are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ---
 
@@ -106,6 +109,7 @@ node dist/cli.js serve
 | `KITE_FACILITATOR_URL` | `https://facilitator.pieverse.io/v2` | Pieverse x402 Facilitator base URL (`/v2`) |
 | `KITE_HTTP_TIMEOUT_MS` | `8000` | HTTP request timeout in milliseconds (`1000`–`60000`) |
 | `KITE_LEDGER_PATH` | *(unset)* | Optional path to append-only redacted JSONL spend audit ledger |
+| `KITE_ALLOW_PRIVATE_URLS` | `false` | Set `true` only for trusted local testing; disables SSRF blocking of loopback/private IPs |
 
 ---
 

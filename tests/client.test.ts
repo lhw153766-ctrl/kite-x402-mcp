@@ -55,6 +55,7 @@ test("SessionBudgetGuard reservations block concurrent overspending and allow id
     const req1 = executePaidRequest(`${server.origin}/v1/ok`, config, guard, {
       dryRun: false,
       signer: slowSigner,
+      allowPrivateNetwork: true,
     });
     await signReady;
 
@@ -65,7 +66,7 @@ test("SessionBudgetGuard reservations block concurrent overspending and allow id
       `${server.origin}/v1/ok`,
       config,
       guard,
-      { dryRun: false, signer },
+      { dryRun: false, signer, allowPrivateNetwork: true },
     );
     assert.equal(req2.policyAllowed, false);
     assert.equal(req2.paid, false);
@@ -98,6 +99,7 @@ test("executePaidRequest releases reservation if signer throws", async () => {
     await assert.rejects(
       executePaidRequest(`${server.origin}/v1/ok`, config, guard, {
         dryRun: false,
+        allowPrivateNetwork: true,
         signer: {
           address: account.address,
           signTypedData: async () => {

@@ -17,7 +17,9 @@ kite-x402-mcp/
 │   │   ├── client.ts          # Paid 402 retry client with atomic reservation commit/release
 │   │   ├── eip3009.ts         # EIP-3009 TransferWithAuthorization builder, policy-gated signer & verifier
 │   │   ├── mock-server.ts     # Ephemeral loopback simulated 402 server & acceptance check
-│   │   └── probe.ts           # Bounded read-only HTTP quote probe & RPC/Facilitator status
+│   │   ├── passport.ts        # PAYMENT-SIGNATURE/X-PAYMENT redactor & kpass command/reconcile helpers
+│   │   ├── probe.ts           # Bounded read-only HTTP quote probe & RPC/Facilitator status
+│   │   └── ssrf.ts            # Fail-closed SSRF guard blocking private/loopback/metadata hosts & DNS IPs
 │   ├── mcp/
 │   │   └── server.ts          # MCP Server (stdio) exposing Kite tools
 │   ├── config.ts              # Environment parser and cross-field validation

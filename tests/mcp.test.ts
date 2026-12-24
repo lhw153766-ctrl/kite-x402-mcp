@@ -98,6 +98,7 @@ categories: [weather, data]
       "kite_get_network_info",
       "kite_get_spend_ledger",
       "kite_get_wallet_balances",
+      "kite_inspect_payment_envelope",
       "kite_inspect_x402_challenge",
       "kite_prepare_eip3009_payment",
       "kite_verify_receipt",
@@ -171,6 +172,44 @@ categories: [weather, data]
     assert.equal(prepareJson.dryRun, true);
     assert.equal(prepareJson.signed, false);
     assert.equal(prepareJson.typedDataPreview.domain.chainId, 2368);
+
+    const paymentHeader = Buffer.from(
+      JSON.stringify({
+        x402Version: 2,
+        accepted: {
+          scheme: "exact",
+          network: KITE_TESTNET.network,
+          amount: "1000000000000000",
+          asset: KITE_TESTNET.stablecoin.address,
+          payTo: "0x1111111111111111111111111111111111111111",
+          extra: { name: "pieUSD", version: "1" },
+        },
+        payload: {
+          signature: `0x${"ab".repeat(65)}`,
+          authorization: {
+            from: "0x2222222222222222222222222222222222222222",
+            to: "0x1111111111111111111111111111111111111111",
+            value: "1000000000000000",
+            validAfter: "1700000000",
+            validBefore: "1700000300",
+            nonce: `0x${"cd".repeat(32)}`,
+          },
+        },
+      }),
+      "utf8",
+    ).toString("base64");
+    const envelopeRes = await client.callTool({
+      name: "kite_inspect_payment_envelope",
+      arguments: {
+        paymentSignatureHeader: paymentHeader,
+        headerName: "X-PAYMENT",
+      },
+    });
+    const envelopeJson = parseToolJson(envelopeRes);
+    assert.equal(envelopeJson.mode, "payment-header");
+    assert.equal(envelopeJson.summary.validForKite, true);
+    assert.equal(envelopeJson.summary.legacyHeader, true);
+    assert.equal(JSON.stringify(envelopeJson).includes("abababab"), false);
   } finally {
     await Promise.all([client.close(), server.close()]);
   }
