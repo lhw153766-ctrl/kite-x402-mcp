@@ -8,6 +8,7 @@ export * from "./x402/eip3009.js";
 export * from "./x402/mock-server.js";
 export * from "./x402/passport.js";
 export * from "./x402/probe.js";
+export * from "./x402/selector.js";
 export * from "./x402/ssrf.js";
 export * from "./policy/budget.js";
 export * from "./policy/ledger.js";

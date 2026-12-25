@@ -19,6 +19,7 @@ kite-x402-mcp/
 │   │   ├── mock-server.ts     # Ephemeral loopback simulated 402 server & acceptance check
 │   │   ├── passport.ts        # PAYMENT-SIGNATURE/X-PAYMENT redactor & kpass command/reconcile helpers
 │   │   ├── probe.ts           # Bounded read-only HTTP quote probe & RPC/Facilitator status
+│   │   ├── selector.ts        # Cross-decimal exact BigInt multi-option payment selector
 │   │   └── ssrf.ts            # Fail-closed SSRF guard blocking private/loopback/metadata hosts & DNS IPs
 │   ├── mcp/
 │   │   └── server.ts          # MCP Server (stdio) exposing Kite tools

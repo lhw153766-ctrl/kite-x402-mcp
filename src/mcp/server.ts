@@ -33,6 +33,10 @@ import {
   checkKiteNetworkStatus,
   inspectEndpointQuote,
 } from "../x402/probe.js";
+import {
+  PAYMENT_SELECTION_STRATEGIES,
+  selectPaymentOption,
+} from "../x402/selector.js";
 
 export interface McpServerDependencies {
   readonly fetcher?: typeof fetch;
@@ -568,6 +572,49 @@ export function createKiteMcpServer(
           },
           true,
         );
+      } catch (err) {
+        return jsonToolResponse(
+          { error: err instanceof Error ? err.message : String(err) },
+          true,
+        );
+      }
+    },
+  );
+
+  server.registerTool(
+    "kite_select_payment_option",
+    {
+      title: "Select Optimal Kite x402 Payment Option",
+      description:
+        "Evaluates all accepts[] options in a Base64 PAYMENT-REQUIRED header against SessionBudgetGuard using exact BigInt cross-decimal normalization (18-dec pieUSD vs 6-dec USDC.e) and selects the best allowed option.",
+      inputSchema: {
+        header: z
+          .string()
+          .describe("Base64-encoded PAYMENT-REQUIRED header value."),
+        strategy: z
+          .enum(PAYMENT_SELECTION_STRATEGIES)
+          .optional()
+          .describe("Selection strategy: cheapest-allowed (default), preferred-network, or first-allowed."),
+        preferNetwork: z
+          .string()
+          .optional()
+          .describe("Optional Kite network preference (testnet, mainnet, 2368, 2366, eip155:2368, eip155:2366)."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ header, strategy, preferNetwork }) => {
+      try {
+        const challenge = parsePaymentRequiredHeader(header);
+        const guard = new SessionBudgetGuard(config);
+        const selection = selectPaymentOption(challenge, guard, {
+          strategy,
+          preferNetwork,
+        });
+        return jsonToolResponse(selection);
       } catch (err) {
         return jsonToolResponse(
           { error: err instanceof Error ? err.message : String(err) },

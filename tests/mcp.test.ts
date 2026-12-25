@@ -101,6 +101,7 @@ categories: [weather, data]
       "kite_inspect_payment_envelope",
       "kite_inspect_x402_challenge",
       "kite_prepare_eip3009_payment",
+      "kite_select_payment_option",
       "kite_verify_receipt",
     ]);
 
@@ -210,6 +211,17 @@ categories: [weather, data]
     assert.equal(envelopeJson.summary.validForKite, true);
     assert.equal(envelopeJson.summary.legacyHeader, true);
     assert.equal(JSON.stringify(envelopeJson).includes("abababab"), false);
+
+    const selectRes = await client.callTool({
+      name: "kite_select_payment_option",
+      arguments: {
+        header,
+        strategy: "cheapest-allowed",
+        preferNetwork: "testnet",
+      },
+    });
+    const selectJson = parseToolJson(selectRes);
+    assert.equal(selectJson.selectedIndex, 0);
   } finally {
     await Promise.all([client.close(), server.close()]);
   }
@@ -224,4 +236,18 @@ test("CLI --check-config --json succeeds offline", async () => {
   const parsed = JSON.parse(stdout);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.network, "eip155:2368");
+});
+
+test("CLI doctor --offline --json passes config and local simulation checks", async () => {
+  const { stdout } = await execFileAsync(
+    process.execPath,
+    ["--import", "tsx", "src/cli.ts", "doctor", "--offline", "--json"],
+    { cwd: process.cwd() },
+  );
+  const parsed = JSON.parse(stdout);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.offline, true);
+  assert.equal(parsed.config.ok, true);
+  assert.equal(parsed.localSimulation.ok, true);
+  assert.equal(parsed.network.skipped, true);
 });

@@ -115,3 +115,54 @@ test("executePaidRequest releases reservation if signer throws", async () => {
     await server.close();
   }
 });
+
+test("executePaidRequest selects allowed option automatically via selection strategy", async () => {
+  const server = await createLocalMockX402Server({
+    atomicAmount: "1000000000000000", // 0.001 pieUSD
+  });
+  const signer = privateKeyToAccount(generatePrivateKey());
+  const config = loadConfig({
+    KITE_NETWORK: "testnet",
+    KITE_ALLOWED_NETWORKS: "testnet",
+    KITE_MAX_CALL_USD: "0.05",
+    KITE_SESSION_BUDGET_USD: "0.05",
+  });
+  const guard = new SessionBudgetGuard(config);
+
+  try {
+    const res = await executePaidRequest(`${server.origin}/v1/ok`, config, guard, {
+      dryRun: false,
+      signer,
+      allowPrivateNetwork: true,
+      selection: { strategy: "cheapest-allowed", preferNetwork: "testnet" },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.paid, true);
+    assert.equal(res.selectedOptionIndex, 0);
+
+    const tinyGuard = new SessionBudgetGuard(
+      loadConfig({
+        KITE_NETWORK: "testnet",
+        KITE_ALLOWED_NETWORKS: "testnet",
+        KITE_MAX_CALL_USD: "0.0005",
+        KITE_SESSION_BUDGET_USD: "0.0005",
+      }),
+    );
+    const blocked = await executePaidRequest(
+      `${server.origin}/v1/ok`,
+      config,
+      tinyGuard,
+      {
+        dryRun: true,
+        payerAddress: signer.address,
+        allowPrivateNetwork: true,
+        selection: { strategy: "cheapest-allowed" },
+      },
+    );
+    assert.equal(blocked.policyAllowed, false);
+    assert.equal(blocked.paid, false);
+    assert.match(blocked.error ?? "", /No allowed payment option/);
+  } finally {
+    await server.close();
+  }
+});

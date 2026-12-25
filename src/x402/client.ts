@@ -18,6 +18,10 @@ import {
   type PaymentSignatureEnvelope,
 } from "./eip3009.js";
 import { assertSafeTargetUrl, type DnsLookupFn } from "./ssrf.js";
+import {
+  selectPaymentOption,
+  type PaymentSelectionOptions,
+} from "./selector.js";
 
 const MAX_RESPONSE_BODY_BYTES = 128 * 1024;
 
@@ -26,6 +30,7 @@ export interface PaidRequestOptions {
   readonly body?: string;
   readonly headers?: Record<string, string>;
   readonly optionIndex?: number;
+  readonly selection?: PaymentSelectionOptions;
   readonly dryRun?: boolean;
   readonly signer?: Eip3009Signer;
   readonly payerAddress?: string;
@@ -43,6 +48,7 @@ export interface PaidRequestResult {
   readonly paid: boolean;
   readonly dryRun: boolean;
   readonly policyAllowed: boolean;
+  readonly selectedOptionIndex?: number;
   readonly policy?: PolicyEvaluationResult;
   readonly receipt?: PaymentReceiptInfo;
   readonly paymentPreview?: ReturnType<typeof serializePaymentSignaturePreview>;
@@ -146,7 +152,26 @@ export async function executePaidRequest(
   }
 
   const challenge = parsePaymentRequiredHeader(rawHeader);
-  const index = options.optionIndex ?? 0;
+  let index: number;
+  if (options.optionIndex !== undefined) {
+    index = options.optionIndex;
+  } else if (options.selection) {
+    const selection = selectPaymentOption(challenge, guard, options.selection);
+    if (selection.selectedIndex === null) {
+      return {
+        status: 402,
+        body: initialBody,
+        paid: false,
+        dryRun,
+        policyAllowed: false,
+        policy: selection.candidates[0]?.evaluation,
+        error: selection.reason,
+      };
+    }
+    index = selection.selectedIndex;
+  } else {
+    index = 0;
+  }
   const option = challenge.options[index];
   if (!option) {
     throw new Error(
@@ -220,6 +245,7 @@ export async function executePaidRequest(
         paid: false,
         dryRun: true,
         policyAllowed: true,
+        selectedOptionIndex: index,
         policy: reservationResult.policy,
         typedDataPreview,
       };
@@ -313,6 +339,7 @@ export async function executePaidRequest(
         paid: true,
         dryRun: false,
         policyAllowed: true,
+        selectedOptionIndex: index,
         policy: reservationResult.policy,
         receipt,
         paymentPreview: serializePaymentSignaturePreview(envelope),
@@ -342,6 +369,7 @@ export async function executePaidRequest(
       paid: false,
       dryRun: false,
       policyAllowed: true,
+      selectedOptionIndex: index,
       policy: reservationResult.policy,
       receipt,
       paymentPreview: serializePaymentSignaturePreview(envelope),

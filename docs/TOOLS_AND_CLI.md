@@ -16,6 +16,8 @@ Run via `node dist/cli.js <command>` or `npm run dev -- <command>`:
 | `--verify-tx <0xHash> [--network ID] [--pay-to ADDR] [--min-amount N] [--json]` | Verify receipt and canonical `Transfer` logs | `0` matched/found, `1` missing/mismatch |
 | `--discover-services [--network ...] [--status ...] [--category ...] [--query ...] [--max-price-usd ...] [--json]` | Fetch, validate, and filter `gokite-ai/kite-x402-services` manifests | `0` success, `1` error |
 | `--inspect-header <b64> [--json]` | Decode and policy-check a raw Base64 `PAYMENT-REQUIRED` header offline | `0` valid, `1` error |
+| `--select-option <b64> [--strategy ...] [--prefer-network ID] [--json]` | Evaluate all `accepts[]` options and choose the best policy-allowed quote | `0` selected, `1` none/error |
+| `doctor [--offline] [--json]` | Run config, loopback simulation, optional ledger, and optional RPC/Facilitator checks | `0` ok, `1` failure |
 | `--inspect-payment-header <b64> [--header-name PAYMENT-SIGNATURE\|X-PAYMENT] [--json]` | Redact and validate a `PAYMENT-SIGNATURE` or legacy `X-PAYMENT` envelope | `0` valid, `1` invalid/error |
 | `--passport-reconcile <json> [--json]` | Parse and redact `kpass session execute --output json` output with KiteScan link | `0` clean, `1` warnings/error |
 | `--prepare-payment <b64> --payer <0xAddress> [--option-index N] [--ttl-seconds N] [--json]` | Policy-check and generate an unsigned EIP-3009 `TransferWithAuthorization` preview | `0` allowed, `1` blocked/error |
@@ -86,6 +88,11 @@ Fetches a Kite transaction receipt, parses ERC-20 `Transfer` logs emitted strict
 Redacts and validates a Base64 `PAYMENT-SIGNATURE` or legacy `X-PAYMENT` header (with bounded JSON depth and no secret echoing), reconciles `kpass session execute --output json` output, or generates a read-only `kpass` command preview aligned with `gokite-ai/kite-x402-axum`.
 
 - **Input**: `paymentSignatureHeader?`, `headerName?`, `passportOutputJson?`, `kpassUrl?`, `kpassSessionId?`, `kpassMethod?`.
+
+### 10. `kite_select_payment_option`
+Evaluates every option in a `PAYMENT-REQUIRED` header against `SessionBudgetGuard` using exact `BigInt` cross-decimal normalization (18-dec `pieUSD` vs 6-dec `USDC.e`) and returns the chosen index/candidate list.
+
+- **Input**: `header` (string), `strategy?` (`"cheapest-allowed" | "preferred-network" | "first-allowed"`), `preferNetwork?` (string).
 
 ---
 

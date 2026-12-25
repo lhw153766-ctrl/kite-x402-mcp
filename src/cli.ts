@@ -30,6 +30,11 @@ import {
   checkKiteNetworkStatus,
   inspectEndpointQuote,
 } from "./x402/probe.js";
+import {
+  PAYMENT_SELECTION_STRATEGIES,
+  selectPaymentOption,
+  type PaymentSelectionStrategy,
+} from "./x402/selector.js";
 import { startStdioMcpServer } from "./mcp/server.js";
 
 // Load .env silently so stdio MCP transport stdout is never polluted.
@@ -63,6 +68,7 @@ function printHelp(): void {
 
 Commands:
   serve                        Start the MCP server over stdio
+  doctor [--offline] [--json]  Run config, simulation, ledger, and optional network checks
 
 Options:
   --help                       Show this help message
@@ -83,6 +89,9 @@ Options:
   --query <text>               Keyword filter for --discover-services
   --max-price-usd <amount>     Max endpoint price filter for --discover-services
   --inspect-header <b64>       Decode and policy-check a PAYMENT-REQUIRED header
+  --select-option <b64>        Select optimal allowed option across accepts[]
+  --strategy <name>            cheapest-allowed, preferred-network, or first-allowed
+  --prefer-network <id>        Preferred Kite network for --select-option
   --inspect-payment-header <b64> Redact and validate PAYMENT-SIGNATURE / X-PAYMENT
   --header-name <name>         Header name (PAYMENT-SIGNATURE or X-PAYMENT)
   --passport-reconcile <json>  Redact and reconcile kpass session JSON output
@@ -144,6 +153,89 @@ async function main(): Promise<void> {
       },
       asJson,
     );
+    return;
+  }
+
+  if (args[0] === "doctor" || args.includes("--doctor")) {
+    const offline = args.includes("--offline");
+    const validation = validateConfig(process.env);
+    const warnings: string[] = [...validation.warnings];
+    const simulation = await runLocalSimulation();
+    let ledgerCheck: {
+      ok: boolean;
+      configured: boolean;
+      totalEntries?: number;
+      skippedLines?: number;
+      error?: string;
+    } = { ok: true, configured: false };
+    let networkCheck: Awaited<ReturnType<typeof checkKiteNetworkStatus>> | { skipped: true } = {
+      skipped: true,
+    };
+    let networkOk = true;
+
+    if (validation.ok && validation.config) {
+      if (validation.config.ledgerPath) {
+        try {
+          const summary = new SpendAuditLedger(validation.config.ledgerPath).summarize({ limit: 0 });
+          ledgerCheck = {
+            ok: true,
+            configured: true,
+            totalEntries: summary.totalEntries,
+            skippedLines: summary.skippedLines,
+          };
+          if (summary.skippedLines > 0) {
+            warnings.push(`Spend ledger skipped ${summary.skippedLines} invalid line(s).`);
+          }
+        } catch (err) {
+          ledgerCheck = {
+            ok: false,
+            configured: true,
+            error: err instanceof Error ? err.message : String(err),
+          };
+        }
+      }
+      if (!offline) {
+        const status = await checkKiteNetworkStatus(validation.config);
+        networkCheck = status;
+        networkOk = status.rpcReachable;
+        if (!status.facilitatorReachable) {
+          warnings.push(
+            `Facilitator check unreachable (${status.facilitatorError ?? "unknown error"}).`,
+          );
+        } else if (!status.networkSupportedByFacilitator) {
+          warnings.push(
+            `Facilitator did not advertise support for ${status.network}.`,
+          );
+        }
+      }
+    }
+
+    const ok = validation.ok && simulation.ok && ledgerCheck.ok && networkOk;
+    outputResult(
+      {
+        ok,
+        offline,
+        nodeVersion: process.version,
+        config: {
+          ok: validation.ok,
+          network: validation.config?.defaultNetwork.network,
+          allowedNetworks: validation.config?.allowedNetworks,
+          errors: validation.errors,
+        },
+        localSimulation: {
+          ok: simulation.ok,
+          scope: simulation.scope,
+          checks: simulation.checks,
+        },
+        ledger: ledgerCheck,
+        network: networkCheck,
+        warnings,
+      },
+      asJson,
+    );
+    if (!ok) {
+      process.exitCode = 1;
+    }
     return;
   }
 
@@ -326,6 +418,32 @@ async function main(): Promise<void> {
     const summary = parsePassportExecutionOutput(rawJson);
     outputResult(summary, asJson);
     if (summary.warnings.length > 0) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (args.includes("--select-option")) {
+    const header = getFlagValue(args, "--select-option")!;
+    const rawStrategy = getFlagValue(args, "--strategy") ?? "cheapest-allowed";
+    if (
+      !PAYMENT_SELECTION_STRATEGIES.includes(
+        rawStrategy as PaymentSelectionStrategy,
+      )
+    ) {
+      throw new Error(
+        `Invalid --strategy "${rawStrategy}" (expected ${PAYMENT_SELECTION_STRATEGIES.join(", ")})`,
+      );
+    }
+    const preferNetwork = getFlagValue(args, "--prefer-network");
+    const challenge = parsePaymentRequiredHeader(header);
+    const guard = new SessionBudgetGuard(config);
+    const selection = selectPaymentOption(challenge, guard, {
+      strategy: rawStrategy as PaymentSelectionStrategy,
+      preferNetwork,
+    });
+    outputResult(selection, asJson);
+    if (selection.selectedIndex === null) {
       process.exitCode = 1;
     }
     return;

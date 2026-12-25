@@ -42,8 +42,11 @@
 9. **SSRF Guard & Kite Passport (`kpass`) Compatibility** (`src/x402/ssrf.ts`, `src/x402/passport.ts`):
    - Blocks loopback, RFC1918, link-local/metadata (`169.254.169.254`), CGNAT, ULA, and IPv4-mapped IPv6 targets (including DNS resolution checks) by default (`KITE_ALLOW_PRIVATE_URLS=false`).
    - Validates and redacts `PAYMENT-SIGNATURE` and legacy `X-PAYMENT` envelopes (aligned with `gokite-ai/kite-x402-axum`), generates read-only `kpass session execute` command previews, and reconciles Passport JSON outputs without spawning subprocesses or echoing secrets.
-10. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
-    - Exposes 9 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`, `kite_inspect_payment_envelope`) over stdio for MCP-compatible AI clients.
+10. **Multi-Option Payment Selector & `doctor` Self-Check** (`src/x402/selector.ts`, `src/cli.ts`):
+    - Ranks all `accepts[]` quotes across 18-decimal `pieUSD` and 6-decimal `USDC.e` using exact `BigInt` normalization with `cheapest-allowed`, `preferred-network`, and `first-allowed` strategies; wired into `executePaidRequest`, CLI `--select-option`, and MCP `kite_select_payment_option`.
+    - Adds `kite-x402-mcp doctor [--offline] [--json]` to verify configuration, loopback simulation, optional spend ledger readability, and live RPC/Facilitator health in one command.
+11. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+    - Exposes 10 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`, `kite_inspect_payment_envelope`, `kite_select_payment_option`) over stdio for MCP-compatible AI clients.
 
 ---
 
@@ -51,7 +54,7 @@
 
 - **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` / `executePaidRequest` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
 - **Simulated / Local Test Fixtures**: `--simulate-local` and unit tests use ephemeral `generatePrivateKey()` accounts, loopback HTTP servers, and synthetic transaction hashes marked `simulated: true`; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: Multi-option payment selector, batch `doctor` CLI command, and `v0.2.0` release packaging are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Planned Milestones**: Hardening/edge-case test expansion, `npm pack` install smoke check, and `v0.2.0` release prep are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ---
 
@@ -77,6 +80,9 @@ npm run check
 ```bash
 # Validate environment configuration offline
 node dist/cli.js --check-config --json
+
+# Run unified self-check (offline skips RPC/Facilitator probe)
+node dist/cli.js doctor --offline --json
 
 # Run repeatable loopback simulated x402 acceptance check
 node dist/cli.js --simulate-local --json
