@@ -28,4 +28,7 @@ jobs:
           node dist/cli.js --help
           node dist/cli.js --version
           node dist/cli.js --check-config --json
+          node dist/cli.js doctor --offline --json
           node dist/cli.js --simulate-local --json
+      - name: Package tarball smoke check
+        run: npm run test:package

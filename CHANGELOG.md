@@ -5,6 +5,8 @@ All notable changes to `kite-x402-mcp` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Hardening and edge-case regression suite (`tests/hardening.test.ts`) covering empty/oversized/malformed/base64url x402 headers, EIP-3009 clock-skew/TTL/zero-payer/nonce bounds, oversized response bodies, `redirect: "error"` enforcement, and concurrent JSONL ledger appends.
+- Strict `files` allowlist in `package.json` plus offline `npm pack` consumer smoke check (`scripts/check-package.mjs`, `npm run test:package`) wired into `.github/workflows/ci.yml`.
 - Multi-option x402 payment selector (`src/x402/selector.ts`) comparing 18-decimal `pieUSD` and 6-decimal `USDC.e` quotes via exact `BigInt` normalization with `cheapest-allowed`, `preferred-network`, and `first-allowed` strategies; wired into `executePaidRequest`, CLI `--select-option`, and MCP tool `kite_select_payment_option`.
 - Unified `doctor [--offline] [--json]` CLI self-check command verifying config validity, loopback x402 simulation, optional ledger readability, and optional Kite RPC/Facilitator connectivity, with tests in `tests/selector.test.ts`, `tests/client.test.ts`, and `tests/mcp.test.ts`.
 - SSRF / private-network URL guard (`src/x402/ssrf.ts`) blocking loopback, RFC1918, CGNAT, link-local/cloud metadata, ULA, and IPv4-mapped IPv6 targets (including DNS resolution checks) by default, controlled via `KITE_ALLOW_PRIVATE_URLS`.

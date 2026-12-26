@@ -45,7 +45,9 @@
 10. **Multi-Option Payment Selector & `doctor` Self-Check** (`src/x402/selector.ts`, `src/cli.ts`):
     - Ranks all `accepts[]` quotes across 18-decimal `pieUSD` and 6-decimal `USDC.e` using exact `BigInt` normalization with `cheapest-allowed`, `preferred-network`, and `first-allowed` strategies; wired into `executePaidRequest`, CLI `--select-option`, and MCP `kite_select_payment_option`.
     - Adds `kite-x402-mcp doctor [--offline] [--json]` to verify configuration, loopback simulation, optional spend ledger readability, and live RPC/Facilitator health in one command.
-11. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
+11. **Tarball Packaging & Hardening Checks** (`scripts/check-package.mjs`, `tests/hardening.test.ts`):
+    - Enforces a strict `files` allowlist (`dist`, `README.md`, `LICENSE`, `CHANGELOG.md`, `docs`) in `package.json` and verifies offline tarball installation, ESM imports, CLI smoke checks, clock-skew/TTL bounds, oversized body/redirect handling, and concurrent ledger appends.
+12. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
     - Exposes 10 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`, `kite_inspect_payment_envelope`, `kite_select_payment_option`) over stdio for MCP-compatible AI clients.
 
 ---
@@ -54,7 +56,7 @@
 
 - **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` / `executePaidRequest` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
 - **Simulated / Local Test Fixtures**: `--simulate-local` and unit tests use ephemeral `generatePrivateKey()` accounts, loopback HTTP servers, and synthetic transaction hashes marked `simulated: true`; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: Hardening/edge-case test expansion, `npm pack` install smoke check, and `v0.2.0` release prep are planned for subsequent releases (see [CHANGELOG.md](CHANGELOG.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Planned Milestones**: `v0.2.0` release notes/tagging, real Kite Testnet end-to-end smoke runbook, and Open Dev Data submission preparation are planned for the final iteration window (see [CHANGELOG.md](CHANGELOG.md) and [docs/TESTING_AND_DEPLOYMENT.md](docs/TESTING_AND_DEPLOYMENT.md)).
 
 ---
 
