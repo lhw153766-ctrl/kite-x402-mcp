@@ -5,6 +5,7 @@ import { KITE_TESTNET } from "../src/kite/chains.js";
 import {
   KITE_ERC20_READ_ABI,
   getKiteWalletBalances,
+  verifyKiteStablecoinContract,
   verifyKiteTransactionReceipt,
 } from "../src/kite/onchain.js";
 
@@ -94,4 +95,42 @@ test("verifyKiteTransactionReceipt handles missing receipt and validation errors
     getKiteWalletBalances("not-an-address", KITE_TESTNET),
     /Invalid EVM/,
   );
+});
+
+test("verifyKiteStablecoinContract validates chainId, bytecode, symbol, and decimals", async () => {
+  const valid = await verifyKiteStablecoinContract(KITE_TESTNET, {
+    client: {
+      getChainId: async () => 2368,
+      getBlockNumber: async () => 22_060_000n,
+      getBytecode: async () => "0x60806040",
+      readContract: async ({ functionName }) => {
+        if (functionName === "symbol") return "pieUSD";
+        if (functionName === "decimals") return 18;
+        return "pieUSD";
+      },
+    },
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.chainIdMatched, true);
+  assert.equal(valid.symbolMatched, true);
+  assert.equal(valid.decimalsMatched, true);
+  assert.equal(valid.issues.length, 0);
+
+  const mismatched = await verifyKiteStablecoinContract(KITE_TESTNET, {
+    client: {
+      getChainId: async () => 1,
+      getBlockNumber: async () => 100n,
+      getBytecode: async () => "0x60806040",
+      readContract: async ({ functionName }) => {
+        if (functionName === "symbol") return "FAKE";
+        if (functionName === "decimals") return 6;
+        return "Fake Token";
+      },
+    },
+  });
+  assert.equal(mismatched.ok, false);
+  assert.equal(mismatched.chainIdMatched, false);
+  assert.equal(mismatched.symbolMatched, false);
+  assert.equal(mismatched.decimalsMatched, false);
+  assert.equal(mismatched.issues.length, 3);
 });

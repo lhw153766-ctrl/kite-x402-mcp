@@ -56,7 +56,7 @@
 
 - **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` / `executePaidRequest` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
 - **Simulated / Local Test Fixtures**: `--simulate-local` and unit tests use ephemeral `generatePrivateKey()` accounts, loopback HTTP servers, and synthetic transaction hashes marked `simulated: true`; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: `v0.2.0` release notes/tagging, real Kite Testnet end-to-end smoke runbook, and Open Dev Data submission preparation are planned for the final iteration window (see [CHANGELOG.md](CHANGELOG.md) and [docs/TESTING_AND_DEPLOYMENT.md](docs/TESTING_AND_DEPLOYMENT.md)).
+- **Planned Milestones**: `v0.2.0` release notes/tag preparation and Open Dev Data registration submission (see [CHANGELOG.md](CHANGELOG.md) and [docs/TESTNET_RUNBOOK.md](docs/TESTNET_RUNBOOK.md)).
 
 ---
 
@@ -126,6 +126,7 @@ node dist/cli.js serve
 - [Architecture & Module Design](docs/ARCHITECTURE.md)
 - [MCP Tools & CLI Reference](docs/TOOLS_AND_CLI.md)
 - [Testing & Deployment Guide](docs/TESTING_AND_DEPLOYMENT.md)
+- [Kite Testnet Read-Only Smoke Runbook](docs/TESTNET_RUNBOOK.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 

@@ -5,6 +5,8 @@ All notable changes to `kite-x402-mcp` are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Read-only stablecoin contract integrity verifier (`verifyKiteStablecoinContract` in `src/kite/onchain.ts`) checking live RPC `chainId`, deployed bytecode, `symbol()`, and `decimals()` against canonical Kite constants.
+- Live read-only Kite Testnet/Mainnet smoke script (`scripts/smoke-testnet.mjs`, `npm run test:testnet`) and [docs/TESTNET_RUNBOOK.md](docs/TESTNET_RUNBOOK.md), plus unit tests in `tests/onchain.test.ts`.
 - Hardening and edge-case regression suite (`tests/hardening.test.ts`) covering empty/oversized/malformed/base64url x402 headers, EIP-3009 clock-skew/TTL/zero-payer/nonce bounds, oversized response bodies, `redirect: "error"` enforcement, and concurrent JSONL ledger appends.
 - Strict `files` allowlist in `package.json` plus offline `npm pack` consumer smoke check (`scripts/check-package.mjs`, `npm run test:package`) wired into `.github/workflows/ci.yml`.
 - Multi-option x402 payment selector (`src/x402/selector.ts`) comparing 18-decimal `pieUSD` and 6-decimal `USDC.e` quotes via exact `BigInt` normalization with `cheapest-allowed`, `preferred-network`, and `first-allowed` strategies; wired into `executePaidRequest`, CLI `--select-option`, and MCP tool `kite_select_payment_option`.
