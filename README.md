@@ -48,7 +48,7 @@
 11. **Tarball Packaging & Hardening Checks** (`scripts/check-package.mjs`, `tests/hardening.test.ts`):
     - Enforces a strict `files` allowlist (`dist`, `README.md`, `LICENSE`, `CHANGELOG.md`, `docs`) in `package.json` and verifies offline tarball installation, ESM imports, CLI smoke checks, clock-skew/TTL bounds, oversized body/redirect handling, and concurrent ledger appends.
 12. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
-    - Exposes 10 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`, `kite_inspect_payment_envelope`, `kite_select_payment_option`) over stdio for MCP-compatible AI clients.
+    - Exposes 11 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`, `kite_inspect_payment_envelope`, `kite_select_payment_option`, `kite_verify_stablecoin_contract`) over stdio for MCP-compatible AI clients.
 
 ---
 
@@ -128,6 +128,7 @@ node dist/cli.js serve
 - [Testing & Deployment Guide](docs/TESTING_AND_DEPLOYMENT.md)
 - [Kite Testnet Read-Only Smoke Runbook](docs/TESTNET_RUNBOOK.md)
 - [Contributing](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 
 ---

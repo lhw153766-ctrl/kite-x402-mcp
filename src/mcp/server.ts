@@ -5,8 +5,10 @@ import type { RuntimeConfig } from "../config.js";
 import { resolveKiteNetwork } from "../kite/chains.js";
 import {
   getKiteWalletBalances,
+  verifyKiteStablecoinContract,
   verifyKiteTransactionReceipt,
   type KiteBalanceReaderClient,
+  type KiteContractReaderClient,
   type KiteReceiptReaderClient,
 } from "../kite/onchain.js";
 import { SessionBudgetGuard } from "../policy/budget.js";
@@ -44,6 +46,7 @@ export interface McpServerDependencies {
   readonly registryClient?: KiteServiceRegistryClient;
   readonly balanceClient?: KiteBalanceReaderClient;
   readonly receiptClient?: KiteReceiptReaderClient;
+  readonly contractClient?: KiteContractReaderClient;
 }
 
 function jsonToolResponse(payload: unknown, isError = false) {
@@ -615,6 +618,47 @@ export function createKiteMcpServer(
           preferNetwork,
         });
         return jsonToolResponse(selection);
+      } catch (err) {
+        return jsonToolResponse(
+          { error: err instanceof Error ? err.message : String(err) },
+          true,
+        );
+      }
+    },
+  );
+
+  server.registerTool(
+    "kite_verify_stablecoin_contract",
+    {
+      title: "Verify Kite Canonical Stablecoin Contract",
+      description:
+        "Checks read-only that the connected RPC chainId and canonical stablecoin contract (pieUSD on Testnet / USDC.e on Mainnet) match expected bytecode, symbol, and decimals.",
+      inputSchema: {
+        network: z
+          .string()
+          .optional()
+          .describe("Optional network identifier (defaults to configured KITE_NETWORK)."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ network }) => {
+      try {
+        const chain = network
+          ? resolveKiteNetwork(network)
+          : config.defaultNetwork;
+        if (!chain) {
+          return jsonToolResponse({ error: `Unsupported Kite network "${network}".` }, true);
+        }
+        const report = await verifyKiteStablecoinContract(chain, {
+          rpcUrl: !network ? config.rpcUrl : undefined,
+          timeoutMs: config.httpTimeoutMs,
+          client: deps.contractClient,
+        });
+        return jsonToolResponse(report, !report.ok);
       } catch (err) {
         return jsonToolResponse(
           { error: err instanceof Error ? err.message : String(err) },

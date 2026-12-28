@@ -33,6 +33,7 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
+    "SECURITY.md",
     "docs"
   ],
   "scripts": {

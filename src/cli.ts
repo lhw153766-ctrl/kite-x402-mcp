@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { loadConfig, validateConfig } from "./config.js";
 import { resolveKiteNetwork } from "./kite/chains.js";
 import {
   getKiteWalletBalances,
+  verifyKiteStablecoinContract,
   verifyKiteTransactionReceipt,
 } from "./kite/onchain.js";
 import {
@@ -78,6 +80,8 @@ Options:
   --limit <n>                  Max ledger entries to return (default: 50)
   --simulate-local [--json]    Run loopback simulated x402 acceptance check
   --check-network [--json]     Probe Kite RPC and Pieverse Facilitator status
+  --verify-contract            Verify RPC chainId and canonical stablecoin contract
+  --print-mcp-config [--json]  Print ready-to-paste MCP client config (no secrets)
   --balance <0xAddress>        Read native KITE & stablecoin balances (read-only)
   --verify-tx <0xHash>         Verify Kite receipt & canonical Transfer logs
   --pay-to <0xAddress>         Expected recipient for --verify-tx
@@ -171,7 +175,11 @@ async function main(): Promise<void> {
     let networkCheck: Awaited<ReturnType<typeof checkKiteNetworkStatus>> | { skipped: true } = {
       skipped: true,
     };
+    let contractCheck:
+      | Awaited<ReturnType<typeof verifyKiteStablecoinContract>>
+      | { skipped: true } = { skipped: true };
     let networkOk = true;
+    let contractOk = true;
 
     if (validation.ok && validation.config) {
       if (validation.config.ledgerPath) {
@@ -195,9 +203,31 @@ async function main(): Promise<void> {
         }
       }
       if (!offline) {
-        const status = await checkKiteNetworkStatus(validation.config);
+        const [status, contract] = await Promise.all([
+          checkKiteNetworkStatus(validation.config),
+          verifyKiteStablecoinContract(validation.config.defaultNetwork, {
+            rpcUrl: validation.config.rpcUrl,
+            timeoutMs: validation.config.httpTimeoutMs,
+          }).catch((err) => ({
+            ok: false as const,
+            network: validation.config!.defaultNetwork.network,
+            expectedChainId: validation.config!.defaultNetwork.chainId,
+            actualChainId: 0,
+            chainIdMatched: false,
+            blockNumber: "0",
+            tokenAddress: validation.config!.defaultNetwork.stablecoin.address,
+            bytecodePresent: false,
+            expectedSymbol: validation.config!.defaultNetwork.stablecoin.symbol,
+            symbolMatched: false,
+            expectedDecimals: validation.config!.defaultNetwork.stablecoin.decimals,
+            decimalsMatched: false,
+            issues: [err instanceof Error ? err.message : String(err)],
+          })),
+        ]);
         networkCheck = status;
+        contractCheck = contract;
         networkOk = status.rpcReachable;
+        contractOk = contract.ok;
         if (!status.facilitatorReachable) {
           warnings.push(
             `Facilitator check unreachable (${status.facilitatorError ?? "unknown error"}).`,
@@ -210,7 +240,7 @@ async function main(): Promise<void> {
       }
     }
 
-    const ok = validation.ok && simulation.ok && ledgerCheck.ok && networkOk;
+    const ok = validation.ok && simulation.ok && ledgerCheck.ok && networkOk && contractOk;
     outputResult(
       {
         ok,
@@ -229,6 +259,7 @@ async function main(): Promise<void> {
         },
         ledger: ledgerCheck,
         network: networkCheck,
+        contract: contractCheck,
         warnings,
       },
       asJson,
@@ -255,6 +286,53 @@ async function main(): Promise<void> {
     }
     const ledger = new SpendAuditLedger(ledgerPath);
     outputResult(ledger.summarize({ network, limit }), asJson);
+    return;
+  }
+
+  if (args.includes("--print-mcp-config")) {
+    const cliEntry = fileURLToPath(import.meta.url).replace(/\\/g, "/");
+    const env: Record<string, string> = {
+      KITE_NETWORK: config.defaultNetwork.name,
+      KITE_ALLOWED_NETWORKS: config.allowedNetworks.join(","),
+      KITE_MAX_CALL_USD: config.maxCallUsd,
+      KITE_SESSION_BUDGET_USD: config.sessionBudgetUsd,
+      KITE_ALLOW_PRIVATE_URLS: String(Boolean(config.allowPrivateUrls)),
+    };
+    if (config.allowedPayTo.length > 0) {
+      env.KITE_ALLOWED_PAY_TO = config.allowedPayTo.join(",");
+    }
+    if (config.ledgerPath) {
+      env.KITE_LEDGER_PATH = config.ledgerPath;
+    }
+    outputResult(
+      {
+        mcpServers: {
+          "kite-x402": {
+            command: "node",
+            args: [cliEntry, "serve"],
+            env,
+          },
+        },
+      },
+      true,
+    );
+    return;
+  }
+
+  if (args.includes("--verify-contract")) {
+    const network = getFlagValue(args, "--network");
+    const chain = network ? resolveKiteNetwork(network) : config.defaultNetwork;
+    if (!chain) {
+      throw new Error(`Unsupported --network "${network}"`);
+    }
+    const report = await verifyKiteStablecoinContract(chain, {
+      rpcUrl: !network ? config.rpcUrl : undefined,
+      timeoutMs: config.httpTimeoutMs,
+    });
+    outputResult(report, asJson);
+    if (!report.ok) {
+      process.exitCode = 1;
+    }
     return;
   }
 

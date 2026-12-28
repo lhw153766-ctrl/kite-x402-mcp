@@ -20,6 +20,16 @@ test("MCP server registers Kite tools and evaluates x402 challenge over InMemory
   const config = loadConfig({ KITE_NETWORK: "testnet", KITE_MAX_CALL_USD: "0.05" });
   const sha = "893a27509648b660bbba626b0da59619a94f04ab";
   const server = createKiteMcpServer(config, {
+    contractClient: {
+      getChainId: async () => 2368,
+      getBlockNumber: async () => 22_060_000n,
+      getBytecode: async () => "0x60806040",
+      readContract: async ({ functionName }) => {
+        if (functionName === "symbol") return "pieUSD";
+        if (functionName === "decimals") return 18;
+        return "pieUSD";
+      },
+    },
     fetcher: async (input) => {
       const url = String(input);
       if (url.endsWith("/git/ref/heads/main")) {
@@ -103,6 +113,7 @@ categories: [weather, data]
       "kite_prepare_eip3009_payment",
       "kite_select_payment_option",
       "kite_verify_receipt",
+      "kite_verify_stablecoin_contract",
     ]);
 
     const ledgerRes = await client.callTool({
@@ -222,6 +233,15 @@ categories: [weather, data]
     });
     const selectJson = parseToolJson(selectRes);
     assert.equal(selectJson.selectedIndex, 0);
+
+    const contractRes = await client.callTool({
+      name: "kite_verify_stablecoin_contract",
+      arguments: { network: "testnet" },
+    });
+    const contractJson = parseToolJson(contractRes);
+    assert.equal(contractJson.ok, true);
+    assert.equal(contractJson.symbol, "pieUSD");
+    assert.equal(contractJson.decimals, 18);
   } finally {
     await Promise.all([client.close(), server.close()]);
   }
@@ -250,4 +270,18 @@ test("CLI doctor --offline --json passes config and local simulation checks", as
   assert.equal(parsed.config.ok, true);
   assert.equal(parsed.localSimulation.ok, true);
   assert.equal(parsed.network.skipped, true);
+  assert.equal(parsed.contract.skipped, true);
+});
+
+test("CLI --print-mcp-config outputs secret-free MCP server config", async () => {
+  const { stdout } = await execFileAsync(
+    process.execPath,
+    ["--import", "tsx", "src/cli.ts", "--print-mcp-config"],
+    { cwd: process.cwd(), env: { ...process.env, GITHUB_TOKEN: "ghp_should_not_appear" } },
+  );
+  assert.equal(stdout.includes("ghp_should_not_appear"), false);
+  const parsed = JSON.parse(stdout);
+  assert.equal(parsed.mcpServers["kite-x402"].command, "node");
+  assert.equal(parsed.mcpServers["kite-x402"].args[1], "serve");
+  assert.equal(parsed.mcpServers["kite-x402"].env.KITE_ALLOW_PRIVATE_URLS, "false");
 });

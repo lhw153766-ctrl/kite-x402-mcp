@@ -12,6 +12,8 @@ Run via `node dist/cli.js <command>` or `npm run dev -- <command>`:
 | `--simulate-local [--json]` | Run repeatable loopback simulated x402 acceptance checks (`local-simulation-only`) | `0` passed, `1` failed |
 | `--ledger [--ledger-path P] [--network ID] [--limit N] [--json]` | Read redacted JSONL spend ledger summary and exact totals | `0` success, `1` error |
 | `--check-network [--json]` | Check Kite RPC (`eth_blockNumber`) and Facilitator (`/supported`) | `0` reachable, `1` failure |
+| `--verify-contract [--network ID] [--json]` | Verify RPC `chainId`, canonical stablecoin bytecode, `symbol()`, and `decimals()` | `0` valid, `1` mismatch/error |
+| `--print-mcp-config` | Emit ready-to-paste `mcpServers.kite-x402` JSON with active non-secret policy env vars | `0` success, `1` error |
 | `--balance <0xAddress> [--network ID] [--json]` | Read native `KITE` and canonical stablecoin balances (read-only) | `0` success, `1` error |
 | `--verify-tx <0xHash> [--network ID] [--pay-to ADDR] [--min-amount N] [--json]` | Verify receipt and canonical `Transfer` logs | `0` matched/found, `1` missing/mismatch |
 | `--discover-services [--network ...] [--status ...] [--category ...] [--query ...] [--max-price-usd ...] [--json]` | Fetch, validate, and filter `gokite-ai/kite-x402-services` manifests | `0` success, `1` error |
@@ -93,6 +95,11 @@ Redacts and validates a Base64 `PAYMENT-SIGNATURE` or legacy `X-PAYMENT` header 
 Evaluates every option in a `PAYMENT-REQUIRED` header against `SessionBudgetGuard` using exact `BigInt` cross-decimal normalization (18-dec `pieUSD` vs 6-dec `USDC.e`) and returns the chosen index/candidate list.
 
 - **Input**: `header` (string), `strategy?` (`"cheapest-allowed" | "preferred-network" | "first-allowed"`), `preferNetwork?` (string).
+
+### 11. `kite_verify_stablecoin_contract`
+Reads `eth_chainId`, contract bytecode, `symbol()`, and `decimals()` from the RPC and checks agreement with canonical Kite Testnet (`pieUSD`, `18`, `2368`) or Mainnet (`USDC.e`, `6`, `2366`) constants.
+
+- **Input**: `network?` (`"testnet" | "mainnet" | "2368" | "2366" | "eip155:2368" | "eip155:2366"`).
 
 ---
 
