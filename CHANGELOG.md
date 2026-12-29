@@ -4,6 +4,8 @@ All notable changes to `kite-x402-mcp` are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 - MCP tool `kite_verify_stablecoin_contract`, CLI flags `--verify-contract` and `--print-mcp-config`, online stablecoin contract verification inside `doctor`, and [SECURITY.md](SECURITY.md) documenting threat boundaries and controls.
 - Read-only stablecoin contract integrity verifier (`verifyKiteStablecoinContract` in `src/kite/onchain.ts`) checking live RPC `chainId`, deployed bytecode, `symbol()`, and `decimals()` against canonical Kite constants.

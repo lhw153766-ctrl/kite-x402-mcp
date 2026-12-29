@@ -49,9 +49,9 @@ function readPackageVersion(): string {
       "utf8",
     );
     const pkg = JSON.parse(pkgRaw) as { version?: string };
-    return pkg.version ?? "0.1.0";
+    return pkg.version ?? "0.2.0";
   } catch {
-    return "0.1.0";
+    return "0.2.0";
   }
 }
 

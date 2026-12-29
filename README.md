@@ -20,7 +20,7 @@
 
 ---
 
-## Current Features (v0.1.0)
+## Current Features (v0.2.0)
 
 1. **Canonical Kite Network & Exact BigInt Unit Conversion** (`src/kite/chains.ts`):
    - Converts USD strings (`$0.001`) to 18-decimal `pieUSD` or 6-decimal `USDC.e` atomic units using `BigInt` arithmetic without floating-point precision loss.
@@ -46,7 +46,7 @@
     - Ranks all `accepts[]` quotes across 18-decimal `pieUSD` and 6-decimal `USDC.e` using exact `BigInt` normalization with `cheapest-allowed`, `preferred-network`, and `first-allowed` strategies; wired into `executePaidRequest`, CLI `--select-option`, and MCP `kite_select_payment_option`.
     - Adds `kite-x402-mcp doctor [--offline] [--json]` to verify configuration, loopback simulation, optional spend ledger readability, and live RPC/Facilitator health in one command.
 11. **Tarball Packaging & Hardening Checks** (`scripts/check-package.mjs`, `tests/hardening.test.ts`):
-    - Enforces a strict `files` allowlist (`dist`, `README.md`, `LICENSE`, `CHANGELOG.md`, `docs`) in `package.json` and verifies offline tarball installation, ESM imports, CLI smoke checks, clock-skew/TTL bounds, oversized body/redirect handling, and concurrent ledger appends.
+    - Enforces a strict `files` allowlist (`dist`, `README.md`, `LICENSE`, `CHANGELOG.md`, `SECURITY.md`, `docs`) in `package.json` and verifies offline tarball installation, ESM imports, CLI smoke checks, clock-skew/TTL bounds, oversized body/redirect handling, and concurrent ledger appends.
 12. **MCP Stdio Server & Diagnostic CLI** (`src/mcp/server.ts`, `src/cli.ts`):
     - Exposes 11 read-only/dry-run MCP tools (`kite_get_network_info`, `kite_check_testnet_status`, `kite_inspect_x402_challenge`, `kite_discover_services`, `kite_prepare_eip3009_payment`, `kite_get_spend_ledger`, `kite_get_wallet_balances`, `kite_verify_receipt`, `kite_inspect_payment_envelope`, `kite_select_payment_option`, `kite_verify_stablecoin_contract`) over stdio for MCP-compatible AI clients.
 
@@ -56,7 +56,7 @@
 
 - **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` / `executePaidRequest` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
 - **Simulated / Local Test Fixtures**: `--simulate-local` and unit tests use ephemeral `generatePrivateKey()` accounts, loopback HTTP servers, and synthetic transaction hashes marked `simulated: true`; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: `v0.2.0` release notes/tag preparation and Open Dev Data registration submission (see [CHANGELOG.md](CHANGELOG.md) and [docs/TESTNET_RUNBOOK.md](docs/TESTNET_RUNBOOK.md)).
+- **Planned Milestones**: Tagging `v0.2.0` release and submitting repository metadata for Open Dev Data / KiteAI ecosystem review (see [CHANGELOG.md](CHANGELOG.md) and [docs/TESTNET_RUNBOOK.md](docs/TESTNET_RUNBOOK.md)).
 
 ---
 

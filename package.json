@@ -1,6 +1,6 @@
 {
   "name": "kite-x402-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server, budget policy guard, and CLI for discovering and inspecting Kite x402 paid AI agent services.",
   "type": "module",
   "license": "Apache-2.0",

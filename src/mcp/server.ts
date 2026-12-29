@@ -73,7 +73,7 @@ export function createKiteMcpServer(
   const registryClient = deps.registryClient ?? new KiteServiceRegistryClient();
   const server = new McpServer({
     name: "kite-x402-mcp",
-    version: deps.version ?? "0.1.0",
+    version: deps.version ?? "0.2.0",
   });
 
   server.registerTool(
