@@ -56,7 +56,7 @@
 
 - **Unsigned Dry-Run in MCP / CLI**: The MCP server and CLI never accept private keys or submit on-chain transactions. Signing (`signEip3009Authorization` / `executePaidRequest` with `dryRun: false`) is available as a library API for callers managing their own `viem` signer account.
 - **Simulated / Local Test Fixtures**: `--simulate-local` and unit tests use ephemeral `generatePrivateKey()` accounts, loopback HTTP servers, and synthetic transaction hashes marked `simulated: true`; they do not execute real Testnet/Mainnet transfers.
-- **Planned Milestones**: Tagging `v0.2.0` release and submitting repository metadata for Open Dev Data / KiteAI ecosystem review (see [CHANGELOG.md](CHANGELOG.md) and [docs/TESTNET_RUNBOOK.md](docs/TESTNET_RUNBOOK.md)).
+- **Release & Ecosystem Verification**: See [docs/RELEASE_AND_VERIFICATION.md](docs/RELEASE_AND_VERIFICATION.md) and [docs/TESTNET_RUNBOOK.md](docs/TESTNET_RUNBOOK.md) for reproducible offline, tarball, and live read-only Testnet verification commands.
 
 ---
 
@@ -89,14 +89,20 @@ node dist/cli.js doctor --offline --json
 # Run repeatable loopback simulated x402 acceptance check
 node dist/cli.js --simulate-local --json
 
+# Verify RPC chainId and canonical pieUSD / USDC.e contract (read-only)
+node dist/cli.js --verify-contract --json
+
 # Check Kite Testnet RPC & Facilitator status (read-only)
 node dist/cli.js --check-network --json
+
+# Print a ready-to-paste, secret-free MCP server configuration
+node dist/cli.js --print-mcp-config
 
 # Discover registered services from gokite-ai/kite-x402-services
 node dist/cli.js --discover-services --category weather --max-price-usd 0.01 --json
 
-# Inspect an x402 endpoint quote without paying
-node dist/cli.js --inspect-url http://127.0.0.1:8080/v1/echo --json
+# Inspect a public x402 endpoint quote without paying (SSRF-protected by default)
+node dist/cli.js --inspect-url https://api.example.com/v1/forecast --json
 
 # Start MCP stdio server for AI agent clients
 node dist/cli.js serve
@@ -127,6 +133,7 @@ node dist/cli.js serve
 - [MCP Tools & CLI Reference](docs/TOOLS_AND_CLI.md)
 - [Testing & Deployment Guide](docs/TESTING_AND_DEPLOYMENT.md)
 - [Kite Testnet Read-Only Smoke Runbook](docs/TESTNET_RUNBOOK.md)
+- [Release & Verification Checklist](docs/RELEASE_AND_VERIFICATION.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security Policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)

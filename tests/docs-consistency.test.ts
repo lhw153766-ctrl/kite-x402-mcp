@@ -87,3 +87,21 @@ test("every registered MCP tool is documented in README.md and docs/TOOLS_AND_CL
     await Promise.all([client.close(), server.close()]);
   }
 });
+
+test("package metadata, license, and published files allowlist stay consistent", () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+    name: string;
+    license: string;
+    repository?: { url?: string };
+    files?: string[];
+  };
+  assert.equal(pkg.name, "kite-x402-mcp");
+  assert.equal(pkg.license, "Apache-2.0");
+  assert.match(pkg.repository?.url ?? "", /lhw153766-ctrl\/kite-x402-mcp/);
+  assert.ok(Array.isArray(pkg.files) && pkg.files.length > 0);
+  for (const entry of pkg.files) {
+    if (entry === "dist") continue;
+    assert.ok(existsSync(join(ROOT, entry)), `Published file allowlist entry missing: ${entry}`);
+  }
+  assert.ok(existsSync(join(ROOT, "docs", "RELEASE_AND_VERIFICATION.md")));
+});
